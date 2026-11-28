@@ -24,17 +24,21 @@ void fragment() {
 	vec3 base = texture(screen_tex, suv).rgb;
 	vec3 col = base;
 	if (speed > 0.0) {
-		// the outer quarter of each side, fading out towards the road below
+		// the outer quarter of each side, fading out above the road (the horizon lies near 0.45)
 		float side = smoothstep(0.30, 0.48, abs(UV.x - 0.5));
-		float above = 1.0 - smoothstep(0.50, 0.72, UV.y);
+		float above = 1.0 - smoothstep(0.50, 0.66, UV.y);
 		float m = side * above * speed * blur_max;
 		if (m > 0.001) {
-			vec2 to_c = (vec2(0.5, 0.45) - suv) * 0.035 * speed;
+			// a zoom blur towards the vanishing point: 10 samples over at most a tenth of the way, each pixel starting
+			// at its own fixed offset (interleaved gradient noise of the pixel position – no TIME, Rule 10) so the
+			// samples blend into a streak instead of showing as ghost images
+			vec2 to_c = (vec2(0.5, 0.45) - suv) * 0.010 * speed;
+			float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 			vec3 acc = vec3(0.0);
-			for (int i = 0; i < 6; i++) {
-				acc += texture(screen_tex, suv + to_c * float(i)).rgb;
+			for (int i = 0; i < 10; i++) {
+				acc += texture(screen_tex, suv + to_c * (float(i) + jit)).rgb;
 			}
-			col = mix(col, acc / 6.0, m);
+			col = mix(col, acc / 10.0, m);
 		}
 	}
 	vec2 p = UV * rect_size;
@@ -48,13 +52,17 @@ void fragment() {
 		if (q >= 1.0 || dr.w <= 0.0) {
 			continue;
 		}
-		// a lens: the picture around the drop, upside down and magnified, a little from above (lights, sky)
-		vec2 src = dr.xy - (p - dr.xy) * 0.55 - vec2(0.0, dr.z * 0.8);
+		// a lens: the picture around the drop upside down, magnified more towards the rim (fisheye) and taken a little
+		// from above (lights, sky)
+		vec2 src = dr.xy - (p - dr.xy) * (0.6 + 0.9 * q) - vec2(0.0, dr.z * 1.2);
 		vec3 refr = texture(screen_tex, clamp(src / rect_size, vec2(0.0), vec2(1.0))).rgb;   // the rect covers the screen
-		// highlight on the upper left of the drop
-		float hl = pow(max(dot(normalize(-d + vec2(1.0e-4)), vec2(0.6, 0.8)), 0.0), 8.0) * smoothstep(0.25, 0.85, q) * 0.22;
-		float a = dr.w * (1.0 - smoothstep(0.72, 1.0, q));
-		col = mix(col, max(col, refr * 0.97 + vec3(hl)), a);
+		vec2 dn = normalize(d + vec2(1.0e-4));
+		// a glint on the upper left and a thin bright caustic along the lower right rim
+		float hl = pow(max(dot(-dn, vec2(0.6, 0.8)), 0.0), 10.0) * smoothstep(0.35, 0.8, q) * 0.30;
+		float ring = smoothstep(0.55, 0.9, q) * (1.0 - smoothstep(0.9, 1.0, q));
+		float caustic = ring * max(dot(dn, vec2(0.6, 0.8)), 0.0) * 0.18;
+		float a = dr.w * (1.0 - smoothstep(0.8, 1.0, q));
+		col = mix(col, max(col, refr * 0.92 + vec3(hl + caustic)), a);
 	}
 	COLOR = vec4(col, 1.0);
 }
