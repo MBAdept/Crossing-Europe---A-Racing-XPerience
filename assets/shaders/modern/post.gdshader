@@ -15,7 +15,7 @@ const int MAX_DROPS = 16;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec2 rect_size = vec2(1280.0, 720.0);
 uniform float speed = 0.0;                  // 0 … 1: strength of the speed effect
-uniform float blur_max = 0.35;              // share of the blurred picture at full speed, at the very edge
+uniform float blur_max = 0.25;              // share of the blurred picture at full speed, at the very edge
 uniform vec4 drops[MAX_DROPS];              // xy centre (rect pixels), z radius (pixels), w strength 0 … 1
 uniform int drop_count = 0;
 

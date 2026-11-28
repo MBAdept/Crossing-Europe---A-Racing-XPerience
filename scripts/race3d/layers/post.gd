@@ -23,7 +23,7 @@ var _renderer: Node
 var _drops_level := false
 var _speed_level := false
 var _cfg := {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0,
-	"speed_full_kmh": 240.0, "blur_max": 0.35}
+	"speed_full_kmh": 240.0, "blur_max": 0.25}
 var _buf: Array[Vector4] = []
 var _shown_drops := 0
 var _speed01 := 0.0

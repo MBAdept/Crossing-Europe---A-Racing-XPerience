@@ -609,7 +609,7 @@
 			"commits_per_frame": 1,
 			"max_chunks": 18,
 			"fog": {"begin_frac": 0.45, "end_frac": 1.0},
-			"post": {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0, "speed_full_kmh": 240.0, "blur_max": 0.35},
+			"post": {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0, "speed_full_kmh": 240.0, "blur_max": 0.25},
 			"terrain": {"rings_m": [0, 5, 15, 40, 100, 220, 480], "inside_bend_factor": 0.8, "floor_window_m": 900.0, "floor_drop_m": 4.5, "far_ground_drop_m": 4.0},
 			"lights": {"spots": 2, "pools_lamps": 16, "pools_traffic": 6},
 			"props": {"bend_cover": ["props/cover_bush", "props/cover_grass"], "bend_cover_max_h_m": 0.5,
