@@ -219,11 +219,12 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
 
   Zusätzliche Felder: je Szene `name`, `frames`, `seconds`, `frame_ms_median`, `frame_ms_max`, `draw_calls_shadow`,
   `primitives_shadow`, `frame_draw_calls` / `frame_primitives` (ganzes Bild samt HUD), `sim_ms`, `prepare_s`,
-  `video_mem_mb`, zur Ursache von Stößen `script_ms_max`, `hooks_ms_max` (längste Zeit je Teil des Renderers),
+  `video_mem_mb` (davon `texture_mem_mb` Texturen und `buffer_mem_mb` Puffer, seit Welle 8), zur Ursache von Stößen `script_ms_max`, `hooks_ms_max` (längste Zeit je Teil des Renderers),
   `chunk_commit_ms_max`, `collect_ms_max_by` / `commit_ms_max_by` (je Builder), `spikes` (Teile eines Bildes über
   8 ms mit km), seit Welle 8 `long_frames` (die fünf längsten Bilder als `[Bild-ms, Skript-ms, Physik-ms, km]`,
   Skript und Physik aus Godots Zeitmessung des Bildes davor – was davon fehlt, lag beim Zeichnen, im Treiber oder in
-  der Grafikkarte) und `streamer_ms_max_by` (längste Zeit je Teil des Stück-Ladens: `trash`, `path`, `free`, `wanted`,
+  der Grafikkarte; ein Skript, das auf die Grafikkarte warten muss, trägt diese Wartezeit allerdings selbst: unter
+  llvmpipe stecken die 2-s-Bilder fast ganz in der Skriptzeit) und `streamer_ms_max_by` (längste Zeit je Teil des Stück-Ladens: `trash`, `path`, `free`, `wanted`,
   `collect`, `warm`, `commit`); sonst `suggested_mode`, `verdict`, `worst_scene`, `headroom`, `target_ms`, `refresh_hz` (−1 =
   unbekannt), `vsync`, `seconds`, `game_version`, `os`, `cpu`, `cpu_threads`, `vendor`, `driver`, `renderer_stub`
   (aus der Bauzeit, im ausgelieferten Spiel immer `false`), `fallback`,

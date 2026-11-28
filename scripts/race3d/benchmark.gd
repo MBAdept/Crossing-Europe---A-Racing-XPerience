@@ -379,6 +379,9 @@ func _sample_counters() -> void:
 	_count("frame_draw_calls", float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_count("frame_primitives", float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
 	_count("video_mem", float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)))
+	# PERF (wave 8): the budget of contract §6 W8 is "≤ 260 MB of textures" – video_mem adds buffers and render targets
+	_count("texture_mem", float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)))
+	_count("buffer_mem", float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)))
 
 
 func _avg(key: String) -> float:
@@ -424,6 +427,8 @@ func _scene_result(sc: Dictionary, measured_s: float) -> Dictionary:
 		"sim_ms": snappedf(window_average(_perf0, p1, "sim_avg_ms", "sim_steps"), 0.001),
 		"prepare_s": snappedf(_prepare_s, 0.01),
 		"video_mem_mb": snappedf(_avg("video_mem") / 1048576.0, 0.1),
+		"texture_mem_mb": snappedf(_avg("texture_mem") / 1048576.0, 0.1),
+		"buffer_mem_mb": snappedf(_avg("buffer_mem") / 1048576.0, 0.1),
 		# FIX1 (QA QB-10): the longest render() of the scene and which part of the renderer carried each longest time
 		"script_ms_max": snappedf(float(p1.get("render_ms_max", 0.0)), 0.01),
 		"hooks_ms_max": p1.get("hooks_ms_max", {}),
