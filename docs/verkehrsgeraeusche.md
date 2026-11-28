@@ -1,5 +1,10 @@
 # Verkehrsgeräusche und Raumklang – Vertrag zwischen Offline-Synthese und Laufzeit
 
+**Seit v0.8.0** beschreibt diese Seite den Klang des Profils **„Arcade“** (unverändert, eingefroren). Das Klangprofil
+„Modern“ hat eigene Verkehrsklänge, Vorbeifahrten, Martinshörner und einen Raumklang je Umgebung:
+[audio-modern.md](audio-modern.md) §16. Welches Profil spielt, wählt „Klang“ in den Optionen
+([grafik-modi.md](grafik-modi.md) „Ein Schalter für Bild und Klang“).
+
 Anlass (Playtest v0.3.0): Die Motoren sind gut, klingen aber „ein wenig flach“; Autos, an denen man vorbeifährt,
 hört man nicht. Eine Aufnahme des Spiels (Movie-Maker-Modus) zeigt: Der gesamte Ton ist mono und trocken (linker und
 rechter Kanal identisch, kein Raum).

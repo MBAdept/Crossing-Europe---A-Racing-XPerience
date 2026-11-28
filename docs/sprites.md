@@ -7,6 +7,10 @@ um den Vertrag [Fahrzeugdarstellung v2](fahrzeug-darstellung.md) (Raster-Sheets,
 perspektivische Spieler-Sprites, Lkw/Busse als texturierte Quader).
 Kein Modell wird von Hand gebaut oder importiert – alles ist Code und damit reproduzierbar.
 
+**Seit v0.8.0** zeichnet nur noch der Grafikmodus „Arcade“ diese Sprites; `assets/sprites/*` ist eingefroren (Arcade
+bleibt bildgleich mit v0.7.0). Der Modus „Modern“ benutzt echte 3D-Modelle aus denselben Generatoren:
+[modelle.md](modelle.md).
+
 ## Aufruf
 
 ```bash

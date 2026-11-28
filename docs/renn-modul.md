@@ -5,6 +5,14 @@ Technische Dokumentation des Renn-Moduls (Eigentum: `scripts/race/*`, `scenes/ra
 Verträge stehen in [ARCHITECTURE.md](../ARCHITECTURE.md) §5, §6, §8 und für die Fahrzeuge in
 [fahrzeug-darstellung.md](fahrzeug-darstellung.md); hier steht, wie es funktioniert und woran man dreht.
 
+**Seit v0.8.0** ist der hier beschriebene Pseudo-3D-Renderer der Grafikmodus **„Arcade“** und eingefroren: Er muss
+Bild für Bild wie in v0.7.0 zeichnen (`tools/golden.sh`, [ARCHITECTURE.md](../ARCHITECTURE.md) §1 und §15.6). Die
+Rennsitzung erzeugt ihren Renderer über `RaceRenderers.create(mode)` und bereitet eine Etappe im Modus „Modern“ erst
+vor (Ladebild, kein Simulationsschritt bis `is_prepared()`, §15.4–15.5); Strecke, Verkehr und Physik sind in beiden
+Modi dieselben. Der Renderer „Modern“ steht in [renderer-modern.md](renderer-modern.md). Zwei Spielerwünsche gelten
+für beide Modi: die Rennanzeige ohne Streckenübersicht ([ui.md](ui.md) „HUD“) und die Radarwarnung je Radar
+zufällig 5–10 km vorher (§4 „Ereignisse“, [gameplay.md](gameplay.md)).
+
 ## 1. Dateien und Klassen
 
 | Datei | Klasse | Aufgabe |
