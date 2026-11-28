@@ -55,6 +55,7 @@ var _reserve_l := 8.0
 var _speedo_max := 300.0
 var _escape_kmh := 220.0
 var _max_messages := 3
+var messages_top := 172.0       ## top of the message stack; a Leistungstest moves it below its pill (BenchOverlay)
 var _message_s := 3.0
 var _show_fps := false
 var _country_colors: Dictionary = {}
@@ -253,7 +254,7 @@ func _draw() -> void:
 		overlay_bottom = _draw_refuel(w)
 	if _b("finished"):
 		overlay_bottom = maxf(overlay_bottom, _draw_finish(w))
-	_draw_messages(w, maxf(overlay_bottom + 14.0, 172.0))
+	_draw_messages(w, maxf(overlay_bottom + 14.0, messages_top))
 	_draw_countdown(w)
 	if _show_fps:
 		_text(Vector2(18, h - 132), "%d FPS" % Engine.get_frames_per_second(), _f_mono, 16, UiTheme.TEXT_DIM)

@@ -11,7 +11,7 @@ extends UiScreen
 ##                the suggested preset – "Vorschlag übernehmen" applies it (or switches to Arcade when Modern is
 ##                too slow or does not start), "Noch einmal", "Zurück"; the path of leistungstest.json to send in.
 ## Nothing of this screen names a class of scripts/race3d: an Arcade start that opens the options loads no 3D code.
-## Debug (sample screens): --screen=benchmark [--bench-sample=ok|slow|arcade|fallback|stub|abort] for screenshots.
+## Debug (sample screens): --screen=benchmark [--bench-sample=ok|slow|arcade|fallback|abort] for screenshots.
 
 const RESULT_FILE := "user://leistungstest.json"
 
@@ -117,7 +117,7 @@ func _build_result() -> void:
 ## What the button "… übernehmen" would change, or {} when there is nothing to offer: {"label", "preset"} or
 ## {"label", "mode": "arcade"}. `stored` = the player's quality (Settings.stored_quality()), `mode` = his mode.
 static func offer_of(res: Dictionary, stored: Dictionary, mode: String) -> Dictionary:
-	if bool(res.get("aborted", false)) or bool(res.get("renderer_stub", false)):
+	if bool(res.get("aborted", false)):
 		return {}
 	if str(res.get("suggested_mode", Gfx.MODERN)) == Gfx.ARCADE:
 		if mode == Gfx.ARCADE:
@@ -158,9 +158,6 @@ static func verdict_text(res: Dictionary) -> Array:
 		return [UiFormat.t("Abgebrochen – das Ergebnis ist unvollständig."), UiTheme.WARN, ""]
 	if str(res.get("error", "")) != "" or (res.get("scenes", []) as Array).is_empty():
 		return [UiFormat.t("Der Leistungstest konnte nicht laufen (%s).") % str(res.get("error", "?")), UiTheme.BAD, ""]
-	if bool(res.get("renderer_stub", false)):
-		return [UiFormat.t("Diese Vorabversion zeichnet im Modus „Modern“ erst ein Gerüst."), UiTheme.WARN,
-			UiFormat.t("Die Zahlen sagen noch nichts über die fertige Grafik – der Test selbst hat funktioniert.")]
 	var preset := OptionsScreen.preset_name(str(res.get("preset", "")))
 	var sug := OptionsScreen.preset_name(str(res.get("suggested_preset", "")))
 	var target := UiFormat.number(1000.0 / maxf(float(res.get("target_ms", 16.667)), 0.001), 0)
@@ -228,7 +225,7 @@ static func result_path() -> String:
 static func sample_result(kind: String) -> Dictionary:
 	var res := {"version": 1, "date": "2026-11-11 18:30:00", "adapter": "AMD Custom GPU 0405 (radeonsi, vangogh, LLVM 17.0.6)",
 		"api": "4.6 (Core Profile) Mesa 24.1", "tier": "deck", "preset": "deck",
-		"quality": {"shadows": 1, "details": 1, "scale": 100, "aa": 1, "effects": 1}, "resolution": [1280, 800],
+		"quality": {"shadows": 2, "details": 2, "scale": 100, "aa": 2, "effects": 2}, "resolution": [1280, 800],   # Deck preset (A-30)
 		"scenes": [
 			{"id": "autobahn", "name": "Autobahn bei Tag", "avg_fps": 87.4, "low1_fps": 71.2, "frame_ms_p95": 12.9, "frame_ms_p99": 14.1,
 				"script_ms": 1.31, "draw_calls": 412, "primitives": 281400, "frames": 1748},
@@ -266,11 +263,6 @@ static func sample_result(kind: String) -> Dictionary:
 			res["fallback"] = "selftest:shader"
 			res["suggested_mode"] = "arcade"
 			res["verdict"] = ""
-		"stub":
-			res["renderer_stub"] = true
-			for s: Dictionary in res["scenes"]:
-				s["draw_calls"] = 0
-				s["primitives"] = 0
 		"abort":
 			res["aborted"] = true
 			res["scenes"] = []

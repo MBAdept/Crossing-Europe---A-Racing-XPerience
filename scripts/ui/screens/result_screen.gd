@@ -4,6 +4,10 @@ extends UiScreen
 ## standing, the start of the next stage and the tank it starts with (v0.7.0: the tank carries over). Top-10 time ->
 ## name entry (remembered in Settings) ->
 ## leaderboard with the new entry highlighted.
+## v0.8.0 (D34 c, UI2): after a Modern stage that the slowness watchdog found slow, an offer under the statistics
+## (watchdog_offer()): „Qualität senken“ keeps the preset it stepped down to, „Zu Arcade wechseln“ when even the
+## lowest preset was too slow. It shows once the leaderboard does (after the name entry); „Weiter“ keeps the focus,
+## ◀ reaches the offer. Both apply from the next stage (D33).
 
 var result: Dictionary = {}
 var _right: VBoxContainer
@@ -11,6 +15,9 @@ var _next: Button
 var _board := ""
 var _entry: Dictionary = {}
 var _name_entry: NameEntry
+var _offer_kind := ""             ## watchdog_offer() of this result
+var _offer: Button
+var _offer_note: Label
 
 
 func build() -> void:
@@ -108,6 +115,9 @@ func build() -> void:
 	else:
 		_show_board("", 0)
 		default_focus = _next
+	_offer_kind = _watchdog_offer_here()
+	if _offer_kind != "" and _name_entry == null:
+		_show_offer()
 	# v0.8.0: the stage was meant for the mode "Modern" but ran in Arcade – say so (nothing changes otherwise)
 	var fb_text := fallback_note(result)
 	if fb_text != "":
@@ -134,6 +144,106 @@ static func fallback_note(res: Dictionary) -> String:
 	if str(res.get("gfx_fallback", "")) == "":
 		return ""
 	return UiFormat.t("Diese Etappe lief im Modus „Arcade“: „Modern“ ließ sich auf diesem Rechner nicht starten.")
+
+
+## UI2 (D34 c): what the slowness watchdog of a Modern stage offers on the result screen – "lower" („Qualität
+## senken“: the preset it stepped down to, gfx_lowered, for the next stages too), "arcade" („Zu Arcade wechseln“: even
+## the lowest preset was too slow, gfx_watchdog "too_slow") or "" (nothing). Pure:
+##   stored_q      the player's quality (Settings.stored_quality(): "preset" and the five values)
+##   lowered_q     the values of the preset gfx_lowered (Gfx.quality(gfx_lowered, …))
+##   chosen_mode   the player's graphics choice – nothing when it is not Modern
+##   mode_forced   the mode came from the command line or graphics.force_mode – no „Zu Arcade wechseln“ (the next
+##                 start is Modern again whatever is stored)
+##   quality_forced  the stage ran with --gfx-preset= / --gfx= – no „Qualität senken“ (it stepped down from values the
+##                 player has not stored)
+## „Qualität senken“ only when the lowered preset is lower than the stored quality in no value higher and in one
+## lower: "custom" with a resolution of 50 % stepped down to „Niedrig“ (75 %) would otherwise raise it.
+static func watchdog_offer(res: Dictionary, stored_q: Dictionary, lowered_q: Dictionary, chosen_mode: String,
+		mode_forced: bool = false, quality_forced: bool = false) -> String:
+	if str(res.get("gfx", "")) != Gfx.MODERN or chosen_mode != Gfx.MODERN or bool(res.get("aborted", false)):
+		return ""
+	if str(res.get("gfx_watchdog", "")) == "too_slow":
+		return "" if mode_forced else "arcade"
+	var lowered := str(res.get("gfx_lowered", ""))
+	if lowered == "" or not Gfx.PRESET_ORDER.has(lowered) or quality_forced or lowered == str(stored_q.get("preset", "")):
+		return ""
+	var any_lower := false
+	for k: String in Gfx.QUALITY_KEYS:
+		if not lowered_q.has(k) or not stored_q.has(k):
+			return ""
+		if int(lowered_q[k]) > int(stored_q[k]):
+			return ""
+		any_lower = any_lower or int(lowered_q[k]) < int(stored_q[k])
+	return "lower" if any_lower else ""
+
+
+## watchdog_offer() with this run's settings. Sample screens (--sample-gfx-lowered / --sample-gfx-too-slow) show the
+## offer whatever this machine has stored.
+func _watchdog_offer_here() -> String:
+	var lowered := str(result.get("gfx_lowered", ""))
+	var lowered_q: Dictionary = Gfx.quality(lowered, {}, _presets()) if lowered != "" else {}
+	if GameFlow.sample_mode:
+		return watchdog_offer(result, {"preset": "high", "shadows": 9, "details": 9, "scale": 999, "aa": 9, "effects": 9},
+			lowered_q, Gfx.MODERN)
+	var reason := str(Settings.effective_graphics().get("reason", ""))
+	var quality_forced := CliArgs.has("gfx-preset") or CliArgs.has("gfx")
+	return watchdog_offer(result, Settings.stored_quality(), lowered_q, str(Settings.graphics_mode),
+		reason == "cli" or reason == "config", quality_forced)
+
+
+func _presets() -> Dictionary:
+	var p: Variant = ConfigLoader.lookup(cfg(), "graphics.presets", {})
+	return p if p is Dictionary else {}
+
+
+## The text next to the offer (`done` = taken: what happens from the next stage on).
+static func offer_text(kind: String, lowered: String, done: bool) -> String:
+	if kind == "lower":
+		if done:
+			return UiFormat.t("Ab der nächsten Etappe „%s“ – in den Optionen änderbar.") % OptionsScreen.preset_name(lowered)
+		return UiFormat.t("Das Bild lief zu langsam. Die Grafik wurde für diese Etappe auf „%s“ gesenkt.") % OptionsScreen.preset_name(lowered)
+	if kind == "arcade":
+		if done:
+			return UiFormat.t("Ab der nächsten Etappe „Arcade“ – „Modern“ lässt sich in den Optionen wieder wählen.")
+		return UiFormat.t("Das Bild lief selbst mit der niedrigsten Grafikqualität zu langsam.")
+	return ""
+
+
+func _show_offer() -> void:
+	var lowered := str(result.get("gfx_lowered", ""))
+	_offer_note = UiKit.label(offer_text(_offer_kind, lowered, false), UiTheme.F.BODY_MEDIUM, 18, UiTheme.WARN)
+	_offer_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offer_note.custom_minimum_size = Vector2(584, 0)   # wrapped at its width from the start (else one letter per line)
+	UiKit.place(self, _offer_note, Rect2(40, 628, 584, 46))   # where the fallback note goes (never both: Arcade drew)
+	# the offer left of „Weiter“ in the row of the buttons
+	_offer = UiKit.button(tr("Qualität senken") if _offer_kind == "lower" else tr("Zu Arcade wechseln"), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	_offer.pressed.connect(_on_offer)
+	UiKit.place(self, _offer, Rect2(644, 622, 286, 50))
+	_next.position = Vector2(942, 622)
+	_next.size = Vector2(298, 50)
+	# „Weiter“ keeps the focus; ◀ / ▶ switch between the two
+	_offer.focus_neighbor_right = _offer.get_path_to(_next)
+	_offer.focus_neighbor_left = _offer.get_path_to(_offer)
+	_offer.focus_neighbor_top = _offer.get_path_to(_offer)
+	_offer.focus_neighbor_bottom = _offer.get_path_to(_offer)
+	_next.focus_neighbor_left = _next.get_path_to(_offer)
+	set_hints([[["lr"], tr("Wählen")], [["Enter", "pad:A"], tr("Bestätigen")]])
+
+
+func _on_offer() -> void:
+	if not GameFlow.sample_mode:
+		if _offer_kind == "lower":
+			Settings.choose_preset(str(result.get("gfx_lowered", "")))
+		elif _offer_kind == "arcade":
+			Settings.graphics_mode = Gfx.ARCADE   # stored; the sound follows while "Klang" is "Wie Grafik"
+		Settings.save_if_changed()
+	_offer_note.text = offer_text(_offer_kind, str(result.get("gfx_lowered", "")), true)
+	_offer.visible = false
+	_next.position = Vector2(644, 622)
+	_next.size = Vector2(596, 50)
+	_next.focus_neighbor_left = NodePath()
+	_focus_later(_next)
+	set_hints([[["Enter", "pad:A"], tr("Weiter")]])
 
 
 ## "Nächster Start (8 h Pause)" – the pause is time.stage_pause_hours (what RaceState adds). With the race: the pause
@@ -165,6 +275,8 @@ func _on_name(player_name: String) -> void:
 	_next.visible = true
 	_focus_later(_next)
 	set_hints([[["Enter", "pad:A"], tr("Weiter")]])
+	if _offer_kind != "" and _offer == null:
+		_show_offer()
 
 
 func _find(list: Array) -> int:

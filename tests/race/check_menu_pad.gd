@@ -14,6 +14,18 @@ extends SceneTree
 ##                the name is unchanged
 ##   beenden      title: "Beenden" asks first (the game keeps running), B cancels; the title is not left on
 ##                "Beenden" afterwards (GameFlow.title_choice)
+##   grafikwahl   "GRAFIK WÄHLEN" (first start of v0.8.0): the recommended card has the focus, B does nothing (no
+##                way around it), ▲▼ stay, ◀▶ switch the cards, A on "Modern" stores it (saved) and shows the title;
+##                after a Modern run that did not end (crash-guard marker) "Arcade" is recommended and focused, and
+##                the explicit choice settles the marker
+##   angebot      result of a Modern stage the slowness watchdog stepped down (UI2, D34 c): during the name entry no
+##                offer; Start enters the name, then „Qualität senken“ stands left of „Weiter“ (which keeps the
+##                focus), ◀ + A stores the lowered preset and gives the focus back to „Weiter“; „Zu Arcade wechseln“
+##                after a stage too slow on the lowest preset (no name entry): ◀ + A stores "Arcade"; after an Arcade
+##                stage nothing (the sample boards of UiData, nothing written to a leaderboard)
+##   absturz      title after a Modern run that did not end (crash-guard marker): the question comes once, B („Bei
+##                Arcade bleiben“, the first time) keeps "Modern" as the choice and notes one strike; a new title of the
+##                same run does not ask again (UI2: it asked „zum zweiten Mal“ and stored "Arcade" after one crash)
 ##   rennen       race: RT and the stick of device 1 drive, Start (device 1) pauses; a collision vibrates the pad, the
 ##                pause stops it; the view is interpolated between two steps
 ##   drift        race: pad 0 lies around with a drifting stick (0.16) while pad 1 drives – no steering; a clear push
@@ -24,6 +36,7 @@ extends SceneTree
 ## removed afterwards. Autoloads are accessed untyped (this script compiles before they exist).
 
 const SETTINGS_TEST := "user://test_check_menu_pad_settings.json"
+const MARKER_TEST := "user://test_check_menu_pad_modern_start.lock"
 
 var _gf: Node
 var _settings: Node
@@ -172,6 +185,9 @@ func _run() -> void:
 	await _check_typing()
 	await _check_osk()
 	await _check_quit()
+	await _check_graphics_choice()
+	await _check_offer()
+	await _check_crash_question()
 	await _check_race()
 	_settings.set("file_path", _old_settings_path)
 	_settings.set("player_name", _old_name)
@@ -309,6 +325,168 @@ func _check_quit() -> void:
 	var on_quit: bool = _focus() == again_buttons[again_buttons.size() - 1]
 	_check("beenden", asked and gone and choice == -1 and not on_quit,
 		"Abfrage vor dem Beenden (%s), B bricht ab (%s), gemerkte Wahl %d, neuer Titel auf „Beenden“ %s" % [asked, gone, choice, on_quit])
+
+
+func _check_graphics_choice() -> void:
+	var old_mode := str(_settings.get("graphics_mode"))
+	var old_marker := str(_settings.get("marker_path"))
+	_settings.set("marker_path", MARKER_TEST)
+	_settings.set("graphics_mode", "")
+	var scr: Node = await _go("graphics_choice")
+	await _frames(4)
+	var cards: Array = scr.get("cards")
+	var rec := str(scr.get("recommended"))
+	var rec_card: Control = cards[0] if rec == "arcade" else cards[1]
+	var other: Control = cards[1] if rec == "arcade" else cards[0]
+	var on_rec := _focus() == rec_card
+	await _tap(JOY_BUTTON_B)
+	var b_nothing := str(_gf.call("current_screen_name")) == "graphics_choice" and str(_settings.get("graphics_mode")) == "" and _focus() == rec_card
+	await _tap(JOY_BUTTON_DPAD_UP)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	var updown_stay := _focus() == rec_card
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	var switched := _focus() == other
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var back := _focus() == rec_card
+	if _focus() != cards[1]:
+		await _tap(JOY_BUTTON_DPAD_RIGHT)            # to "Modern"
+	await _tap(JOY_BUTTON_A)
+	await _frames(6)
+	var chosen := str(_settings.get("graphics_mode"))
+	var saved := str(JsonFile.load_dict(SETTINGS_TEST).get("graphics_mode", ""))
+	var on_title := str(_gf.call("current_screen_name")) == "title"
+	# after a crash: Arcade recommended, the choice settles the marker
+	_settings.set("graphics_mode", "")
+	_settings.call("arm_crash_guard")
+	_settings.set("crash_guard", true)
+	scr = await _go("graphics_choice")
+	await _frames(4)
+	cards = scr.get("cards")
+	var crash_rec: bool = str(scr.get("recommended")) == "arcade" and _focus() == cards[0]
+	await _tap(JOY_BUTTON_A)
+	await _frames(6)
+	var settled := not bool(_settings.get("crash_guard")) and not FileAccess.file_exists(MARKER_TEST) and str(_settings.get("graphics_mode")) == "arcade"
+	_check("grafikwahl", on_rec and b_nothing and updown_stay and switched and back and chosen == "modern" and saved == "modern"
+		and on_title and crash_rec and settled,
+		"Empfehlung '%s' fokussiert %s, B tut nichts %s, ▲▼ bleiben %s, ◀▶ wechseln %s/%s, A: '%s' gespeichert '%s', Titel %s; nach Absturz Arcade empfohlen %s, Marke erledigt %s" % [
+			rec, on_rec, b_nothing, updown_stay, switched, back, chosen, saved, on_title, crash_rec, settled])
+	_settings.call("disarm_crash_guard")
+	_settings.set("marker_path", old_marker)
+	_settings.set("graphics_mode", old_mode)
+
+
+func _check_offer() -> void:
+	# a mode forced from the command line (the gate passes --graphics=arcade) offers no „Zu Arcade wechseln“: this check
+	# runs as a start without it
+	var cli: Dictionary = CliArgs.all()
+	var cli_graphics: Variant = cli.get("graphics", null)
+	cli.erase("graphics")
+	var old_mode := str(_settings.get("graphics_mode"))
+	var old_preset := str(_settings.get("gfx_preset"))
+	var old_custom: Dictionary = (_settings.get("gfx_custom") as Dictionary).duplicate()
+	var old_flow_mode := str(_gf.get("mode"))
+	UiData.sample = true                             # in-memory boards: the name entry writes no leaderboard
+	_gf.set("mode", "single")
+	_settings.set("graphics_mode", "modern")
+	_settings.call("choose_preset", "high")
+	var base := {"board_key": "stage:kiel_hamburg:fwd", "stage_name": "Kiel – Hamburg", "time_s": 30.0, "avg_speed_kmh": 200.0,
+		"vehicle": "limousine", "weather": "normal", "start_hour": 8.0, "gfx": "modern"}
+	# 1. lowered by the watchdog, a top-10 time: the offer comes after the name
+	var res := base.duplicate()
+	res["gfx_lowered"] = "medium"
+	res["gfx_watchdog"] = "slow"
+	var scr: Node = await _go("result", {"result": res})
+	var during_entry: bool = scr.get("_offer") != null
+	await _tap(JOY_BUTTON_START)                     # "Anke" is in the field: Start enters it
+	await _frames(6)
+	var offer: Button = scr.get("_offer")
+	var nxt: Button = scr.get("_next")
+	var shown := offer != null and offer.is_visible_in_tree() and nxt.is_visible_in_tree()
+	var weiter_first := _focus() == nxt
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var on_offer := offer != null and _focus() == offer
+	await _tap(JOY_BUTTON_A)
+	await _frames(4)
+	var preset := str((_settings.call("stored_quality") as Dictionary).get("preset", ""))
+	var saved := str(JsonFile.load_dict(SETTINGS_TEST).get("gfx_preset", ""))
+	var note: Label = scr.get("_offer_note")
+	var after_ok := offer != null and not offer.visible and _focus() == nxt and note != null and note.text.contains("nächsten Etappe")
+	# 2. too slow on the lowest preset, a time outside the top 10 (no name entry): „Zu Arcade wechseln“
+	_settings.call("choose_preset", "low")
+	var slow := base.duplicate()
+	slow["board_key"] = ""
+	slow["gfx_watchdog"] = "too_slow"
+	scr = await _go("result", {"result": slow})
+	var offer2: Button = scr.get("_offer")
+	var label2 := offer2.text if offer2 != null else ""
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var on_offer2 := offer2 != null and _focus() == offer2
+	await _tap(JOY_BUTTON_A)
+	await _frames(4)
+	var mode := str(_settings.get("graphics_mode"))
+	var saved_mode := str(JsonFile.load_dict(SETTINGS_TEST).get("graphics_mode", ""))
+	# 3. an Arcade stage: nothing
+	var plain := base.duplicate()
+	plain["board_key"] = ""
+	plain["gfx"] = "arcade"
+	plain["gfx_watchdog"] = "too_slow"
+	_settings.set("graphics_mode", "modern")
+	scr = await _go("result", {"result": plain})
+	var nothing: bool = scr.get("_offer") == null
+	_check("angebot", not during_entry and shown and weiter_first and on_offer and preset == "medium" and saved == "medium"
+		and after_ok and label2 == "Zu Arcade wechseln" and on_offer2 and mode == "arcade" and saved_mode == "arcade" and nothing,
+		"bei der Namenseingabe %s; danach sichtbar %s, Fokus „Weiter“ %s, ◀ aufs Angebot %s, A: Voreinstellung '%s' gespeichert '%s', danach %s; zu langsam: '%s', ◀ %s, A: Modus '%s' gespeichert '%s'; Arcade-Etappe ohne Angebot %s" % [
+			during_entry, shown, weiter_first, on_offer, preset, saved, after_ok, label2, on_offer2, mode, saved_mode, nothing])
+	UiData.sample = false
+	_gf.set("mode", old_flow_mode)
+	_settings.set("gfx_custom", old_custom)
+	_settings.set("gfx_preset", old_preset)
+	_settings.set("graphics_mode", old_mode)
+	if cli_graphics != null:
+		cli["graphics"] = cli_graphics
+
+
+func _check_crash_question() -> void:
+	# tools/run_tests.sh runs this check with -- --graphics=arcade: a forced mode asks nothing (reason "cli"), so this
+	# one check runs as a start without it
+	var cli: Dictionary = CliArgs.all()
+	var cli_graphics: Variant = cli.get("graphics", null)
+	cli.erase("graphics")
+	var old_marker := str(_settings.get("marker_path"))
+	var old_mode := str(_settings.get("graphics_mode"))
+	_settings.set("marker_path", MARKER_TEST)
+	_settings.call("disarm_crash_guard")             # no strikes of an earlier run of this check
+	_settings.set("graphics_mode", "modern")
+	_settings.call("arm_crash_guard")                # as a Modern stage leaves it when the game dies
+	_settings.set("crash_guard", true)               # as the start finds it (Settings._ready)
+	_settings.set("crash_guard_asked", false)
+	var reason := str((_settings.call("effective_graphics") as Dictionary).get("reason", ""))
+	var title: Node = await _go("title")
+	await _frames(4)
+	var box: Variant = title.get("confirm_box")
+	var asked := bool(title.call("has_modal")) and box != null and is_instance_valid(box)
+	var first := asked and not str((box as Node).get("message")).contains("zweiten")
+	var on_stay: bool = asked and _focus() == (box as Node).get("no_button")
+	await _tap(JOY_BUTTON_B)                         # „Bei Arcade bleiben“
+	await _frames(4)
+	var answered := not bool(title.call("has_modal"))
+	var mode := str(_settings.get("graphics_mode"))
+	var sp := str(_settings.call("strikes_path"))
+	var strikes := FileAccess.get_file_as_string(sp).strip_edges() if FileAccess.file_exists(sp) else ""
+	var still_arcade := not bool(_settings.call("is_modern"))
+	var again: Node = await _go("title")             # like the title after an attract demo, the options or a race
+	await _frames(4)
+	var asked_again := bool(again.call("has_modal"))
+	_check("absturz", reason == "crash_guard" and asked and first and on_stay and answered and mode == "modern"
+		and strikes == "1" and still_arcade and not asked_again,
+		"Grund '%s', Frage (%s, erste: %s, Fokus „Bei Arcade bleiben“: %s), B beantwortet (%s), Wahl '%s', Fehlstarts '%s', dieser Lauf Arcade (%s), neuer Titel fragt wieder: %s" % [
+			reason, asked, first, on_stay, answered, mode, strikes, still_arcade, asked_again])
+	_settings.call("disarm_crash_guard")
+	_settings.set("crash_guard_asked", false)
+	_settings.set("marker_path", old_marker)
+	_settings.set("graphics_mode", old_mode)
+	if cli_graphics != null:
+		cli["graphics"] = cli_graphics
 
 
 func _check_race() -> void:

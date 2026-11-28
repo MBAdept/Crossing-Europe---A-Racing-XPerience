@@ -208,7 +208,54 @@ func test_bench_suggestion() -> void:
 	assert_eq(str(s["suggested_preset"]), "medium", "nichts gemessen: die Voreinstellung bleibt")
 
 
-## The result page offers what the suggestion changes, nothing for a stub, an abort or the preset already in use.
+## UI2 (D34 c): the stage result offers „Qualität senken“ after the watchdog stepped the preset down, „Zu Arcade
+## wechseln“ when even the lowest preset was too slow – only after a Modern stage the player chose Modern for, and
+## „Qualität senken“ only when the lowered preset is really lower in every value (independent review UI2, finding 4).
+func test_stage_result_watchdog_offers() -> void:
+	var presets: Dictionary = (_gfx_cfg().get("presets", {}) as Dictionary)
+	var q := func(id: String) -> Dictionary: return Gfx.quality(id, {}, presets)
+	var res := {"gfx": "modern", "gfx_lowered": "medium", "gfx_watchdog": "slow"}
+	var high: Dictionary = q.call("high")
+	var medium: Dictionary = q.call("medium")
+	var low: Dictionary = q.call("low")
+	assert_eq(ResultScreen.watchdog_offer(res, high, medium, "modern"), "lower", "Hoch -> Mittel gesenkt: Qualität senken")
+	assert_eq(ResultScreen.watchdog_offer(res, medium, medium, "modern"), "", "schon „Mittel“ gespeichert: nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, high, medium, "arcade"), "", "Wahl Arcade (Modern nur per Kommandozeile): nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, high, medium, ""), "", "keine Wahl gespeichert: nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, high, medium, "modern", false, true), "", "--gfx-preset=/--gfx=: nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, high, medium, "modern", true, false), "lower", "Modus erzwungen: Senken geht")
+	# "custom" with a lower resolution than „Niedrig“: stepping to „Niedrig“ would raise it
+	var custom_small := high.duplicate()
+	custom_small["preset"] = "custom"
+	custom_small["scale"] = 50
+	var to_low := {"gfx": "modern", "gfx_lowered": "low", "gfx_watchdog": "slow"}
+	assert_eq(ResultScreen.watchdog_offer(to_low, custom_small, low, "modern"), "", "Eigene mit 50 %: „Niedrig“ wäre höher – nichts")
+	var custom_big := high.duplicate()
+	custom_big["preset"] = "custom"
+	assert_eq(ResultScreen.watchdog_offer(to_low, custom_big, low, "modern"), "lower", "Eigene mit 100 %: senken")
+	var arcade := res.duplicate()
+	arcade["gfx"] = "arcade"
+	assert_eq(ResultScreen.watchdog_offer(arcade, high, medium, "modern"), "", "Arcade hat gezeichnet: nichts")
+	var aborted := res.duplicate()
+	aborted["aborted"] = true
+	assert_eq(ResultScreen.watchdog_offer(aborted, high, medium, "modern"), "", "abgebrochen: nichts")
+	var odd := res.duplicate()
+	odd["gfx_lowered"] = "ultra"
+	assert_eq(ResultScreen.watchdog_offer(odd, high, {}, "modern"), "", "unbekannte Stufe: nichts")
+	var slow := {"gfx": "modern", "gfx_watchdog": "too_slow"}
+	assert_eq(ResultScreen.watchdog_offer(slow, low, {}, "modern"), "arcade", "auf „Niedrig“ zu langsam: Zu Arcade wechseln")
+	assert_eq(ResultScreen.watchdog_offer(slow, low, {}, "modern", true), "", "Modus erzwungen: kein „Zu Arcade wechseln“")
+	assert_eq(ResultScreen.watchdog_offer({"gfx": "modern", "gfx_watchdog": "ok"}, high, {}, "modern"), "", "schnell genug: nichts")
+	assert_eq(ResultScreen.watchdog_offer({}, high, {}, "modern"), "", "altes Ergebnis ohne Felder: nichts")
+	for kind in ["lower", "arcade"]:
+		for done in [false, true]:
+			var s := ResultScreen.offer_text(kind, "medium", done)
+			assert_true(s != "" and not s.contains("%"), "Text %s/%s" % [kind, done])
+	assert_true(ResultScreen.offer_text("lower", "medium", false).contains("Mittel"), "nennt die Stufe")
+	assert_eq(ResultScreen.offer_text("", "medium", false), "", "kein Angebot: kein Text")
+
+
+## The result page offers what the suggestion changes, nothing for an abort or the preset already in use.
 func test_benchmark_offers() -> void:
 	var stored := {"preset": "medium", "shadows": 2, "details": 1, "scale": 100, "aa": 1, "effects": 1}
 	var res := {"scenes": [{"id": "a"}], "suggested_preset": "high", "suggested_mode": "modern"}
@@ -220,9 +267,6 @@ func test_benchmark_offers() -> void:
 	assert_true(BenchmarkScreen.offer_of(res, stored, "arcade").is_empty(), "schon Arcade")
 	res["suggested_mode"] = "modern"
 	res["suggested_preset"] = "low"
-	res["renderer_stub"] = true
-	assert_true(BenchmarkScreen.offer_of(res, stored, "modern").is_empty(), "Gerüst-Renderer: kein Vorschlag")
-	res.erase("renderer_stub")
 	res["aborted"] = true
 	assert_true(BenchmarkScreen.offer_of(res, stored, "modern").is_empty(), "abgebrochen: kein Vorschlag")
 

@@ -658,8 +658,9 @@ mit der gewählten Qualität.
    einer Modern-Etappe den Uhren gut, die standen (`Screenshotter.skip()`, HUD-Zeitgeber, Phase des Blaulichts).
    Gemessen in einer Attract-Demo (fremder `Screenshotter`, Platzhalter-Renderer): bei Aufnahmezeit 6 s in beiden
    Modi 267 Simulationsschritte und dieselbe Position, Modern brauchte dafür 6 Bilder mehr (die Vorbereitung).
-   Der eigene Zeitgeber der Demo (`attract_mode.gd`) läuft in dieser Zeit weiter – eine Demo in „Modern“ zeigt um
-   die Vorbereitungszeit weniger Fahrt, bis UI2 ihn an den Start der Etappe hängt.
+   Der eigene Zeitgeber der Demo (`attract_mode.gd`) zählt erst ab dem Start der Etappe (`RaceSession.is_live()`):
+   eine Demo in „Modern“ zeigt so viel Fahrt wie in Arcade, das Bild bleibt bis dahin schwarz (docs/grafik-modi.md
+   „Attract-Demos“).
 4. `not healthy()` (auch mitten in der Vorbereitung) oder kein Renderer → **Rückfall**: Modern-Renderer frei,
    Arcade-Renderer und seine Sprites, `KEEP`, HUD-Meldung „Der Modus „Modern“ lässt sich mit dieser Grafik nicht
    starten. Das Spiel läuft im Modus „Arcade“ weiter.“, Ergebnis `gfx = "arcade"`, `gfx_fallback = <Grund>`
