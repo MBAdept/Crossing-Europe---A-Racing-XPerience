@@ -1,7 +1,8 @@
 extends RefCounted
 ## Quality levels of the mode "Modern" that are states of the viewport and of the RenderingServer (v0.8.0, contract
 ## D1, D35, §4.10): MSAA 3D, 3D resolution scale (bilinear – the HUD stays sharp), size of the directional shadow
-## atlas and the quality of the soft shadow filter. ModernRenderer sets them when a stage is prepared (apply) and
+## atlas, the quality of the soft shadow filter and of SSAO (R8: levels.ssao_quality, RenderingServer-wide like the
+## shadow filter). ModernRenderer sets them when a stage is prepared (apply) and
 ## puts back what was there when it leaves the tree (restore) – no project-wide render state survives a Modern
 ## stage, so Arcade draws the same picture before and after (render check "arcade_gleich").
 ## Everything else a level means belongs to whoever draws it: the environment rig (shadow splits and reach, glow,
@@ -21,7 +22,14 @@ const FIXED_KEYS: Array[String] = ["shadow_splits", "shadow_blend", "shadow_filt
 
 var _viewport: Viewport
 var _saved: Dictionary = {}
-var applied: Dictionary = {}       ## what apply() set: {msaa, scale_3d, shadow_atlas, shadow_filter}
+var applied: Dictionary = {}       ## what apply() set: {msaa, scale_3d, shadow_atlas, shadow_filter, ssao_quality}
+
+## R8: levels.ssao_quality 0 … 2 → RenderingServer SSAO quality and half size (SSAO itself is switched by the
+## environment rig, levels.ssao). 0 = very low at half size, 1 = low, 2 = medium.
+const SSAO_STEPS := [[RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, true], [RenderingServer.ENV_SSAO_QUALITY_LOW, false],
+	[RenderingServer.ENV_SSAO_QUALITY_MEDIUM, false]]
+const SSAO_SETTINGS := "rendering/environment/ssao/"
+
 
 
 ## Sets the viewport and RenderingServer states of `levels` (Gfx.levels). Headless nothing is drawn, the calls are
@@ -34,7 +42,8 @@ func apply(viewport: Viewport, levels: Dictionary) -> void:
 		_saved = {"msaa": viewport.msaa_3d, "scale": viewport.scaling_3d_scale, "mode": viewport.scaling_3d_mode,
 			"atlas": int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)),
 			"atlas_16": bool(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/16_bits", true)),
-			"filter": int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2))}
+			"filter": int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2)),
+			"ssao": ssao_settings()}
 	var msaa := msaa_mode(int(levels.get("msaa", 0)))
 	var scale := clampf(float(levels.get("scale_3d", 1.0)), 0.25, 2.0)
 	var atlas := clampi(int(levels.get("shadow_atlas", 2048)), 256, 16384)
@@ -44,7 +53,12 @@ func apply(viewport: Viewport, levels: Dictionary) -> void:
 	viewport.scaling_3d_scale = scale
 	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(filter)
-	applied = {"msaa": int(levels.get("msaa", 0)), "scale_3d": scale, "shadow_atlas": atlas, "shadow_filter": int(levels.get("shadow_filter", 1))}
+	var ssao_q := clampi(int(levels.get("ssao_quality", 0)), 0, SSAO_STEPS.size() - 1)
+	var step: Array = SSAO_STEPS[ssao_q]
+	var base: Array = _saved["ssao"]
+	RenderingServer.environment_set_ssao_quality(step[0], step[1], base[2], base[3], base[4], base[5])
+	applied = {"msaa": int(levels.get("msaa", 0)), "scale_3d": scale, "shadow_atlas": atlas, "shadow_filter": int(levels.get("shadow_filter", 1)),
+		"ssao_quality": ssao_q}
 
 
 ## Puts back what apply() found (leaving the mode "Modern").
@@ -57,9 +71,21 @@ func restore() -> void:
 		_viewport.scaling_3d_scale = _saved["scale"]
 	RenderingServer.directional_shadow_atlas_set_size(int(_saved["atlas"]), bool(_saved["atlas_16"]))
 	RenderingServer.directional_soft_shadow_filter_set_quality(int(_saved["filter"]) as RenderingServer.ShadowQuality)
+	var s: Array = _saved["ssao"]
+	RenderingServer.environment_set_ssao_quality(s[0], s[1], s[2], s[3], s[4], s[5])
 	_saved = {}
 	_viewport = null
 	applied = {}
+
+
+## The project's SSAO quality settings: [quality, half size, adaptive target, blur passes, fade-out from, to].
+static func ssao_settings() -> Array:
+	return [int(ProjectSettings.get_setting(SSAO_SETTINGS + "quality", 2)) as RenderingServer.EnvironmentSSAOQuality,
+		bool(ProjectSettings.get_setting(SSAO_SETTINGS + "half_size", true)),
+		float(ProjectSettings.get_setting(SSAO_SETTINGS + "adaptive_target", 0.5)),
+		int(ProjectSettings.get_setting(SSAO_SETTINGS + "blur_passes", 2)),
+		float(ProjectSettings.get_setting(SSAO_SETTINGS + "fadeout_from", 50.0)),
+		float(ProjectSettings.get_setting(SSAO_SETTINGS + "fadeout_to", 300.0))]
 
 
 static func msaa_mode(samples: int) -> Viewport.MSAA:
