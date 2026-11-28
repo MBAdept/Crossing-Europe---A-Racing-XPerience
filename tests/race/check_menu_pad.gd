@@ -14,6 +14,10 @@ extends SceneTree
 ##                the name is unchanged
 ##   beenden      title: "Beenden" asks first (the game keeps running), B cancels; the title is not left on
 ##                "Beenden" afterwards (GameFlow.title_choice)
+##   grafikwahl   "GRAFIK WÄHLEN" (first start of v0.8.0): the recommended card has the focus, B does nothing (no
+##                way around it), ▲▼ stay, ◀▶ switch the cards, A on "Modern" stores it (saved) and shows the title;
+##                after a Modern run that did not end (crash-guard marker) "Arcade" is recommended and focused, and
+##                the explicit choice settles the marker
 ##   angebot      result of a Modern stage the slowness watchdog stepped down (UI2, D34 c): during the name entry no
 ##                offer; Start enters the name, then „Qualität senken“ stands left of „Weiter“ (which keeps the
 ##                focus), ◀ + A stores the lowered preset and gives the focus back to „Weiter“; „Zu Arcade wechseln“
@@ -181,6 +185,7 @@ func _run() -> void:
 	await _check_typing()
 	await _check_osk()
 	await _check_quit()
+	await _check_graphics_choice()
 	await _check_offer()
 	await _check_crash_question()
 	await _check_race()
@@ -322,6 +327,54 @@ func _check_quit() -> void:
 		"Abfrage vor dem Beenden (%s), B bricht ab (%s), gemerkte Wahl %d, neuer Titel auf „Beenden“ %s" % [asked, gone, choice, on_quit])
 
 
+func _check_graphics_choice() -> void:
+	var old_mode := str(_settings.get("graphics_mode"))
+	var old_marker := str(_settings.get("marker_path"))
+	_settings.set("marker_path", MARKER_TEST)
+	_settings.set("graphics_mode", "")
+	var scr: Node = await _go("graphics_choice")
+	await _frames(4)
+	var cards: Array = scr.get("cards")
+	var rec := str(scr.get("recommended"))
+	var rec_card: Control = cards[0] if rec == "arcade" else cards[1]
+	var other: Control = cards[1] if rec == "arcade" else cards[0]
+	var on_rec := _focus() == rec_card
+	await _tap(JOY_BUTTON_B)
+	var b_nothing := str(_gf.call("current_screen_name")) == "graphics_choice" and str(_settings.get("graphics_mode")) == "" and _focus() == rec_card
+	await _tap(JOY_BUTTON_DPAD_UP)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	var updown_stay := _focus() == rec_card
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	var switched := _focus() == other
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var back := _focus() == rec_card
+	if _focus() != cards[1]:
+		await _tap(JOY_BUTTON_DPAD_RIGHT)            # to "Modern"
+	await _tap(JOY_BUTTON_A)
+	await _frames(6)
+	var chosen := str(_settings.get("graphics_mode"))
+	var saved := str(JsonFile.load_dict(SETTINGS_TEST).get("graphics_mode", ""))
+	var on_title := str(_gf.call("current_screen_name")) == "title"
+	# after a crash: Arcade recommended, the choice settles the marker
+	_settings.set("graphics_mode", "")
+	_settings.call("arm_crash_guard")
+	_settings.set("crash_guard", true)
+	scr = await _go("graphics_choice")
+	await _frames(4)
+	cards = scr.get("cards")
+	var crash_rec: bool = str(scr.get("recommended")) == "arcade" and _focus() == cards[0]
+	await _tap(JOY_BUTTON_A)
+	await _frames(6)
+	var settled := not bool(_settings.get("crash_guard")) and not FileAccess.file_exists(MARKER_TEST) and str(_settings.get("graphics_mode")) == "arcade"
+	_check("grafikwahl", on_rec and b_nothing and updown_stay and switched and back and chosen == "modern" and saved == "modern"
+		and on_title and crash_rec and settled,
+		"Empfehlung '%s' fokussiert %s, B tut nichts %s, ▲▼ bleiben %s, ◀▶ wechseln %s/%s, A: '%s' gespeichert '%s', Titel %s; nach Absturz Arcade empfohlen %s, Marke erledigt %s" % [
+			rec, on_rec, b_nothing, updown_stay, switched, back, chosen, saved, on_title, crash_rec, settled])
+	_settings.call("disarm_crash_guard")
+	_settings.set("marker_path", old_marker)
+	_settings.set("graphics_mode", old_mode)
+
+
 func _check_offer() -> void:
 	var old_mode := str(_settings.get("graphics_mode"))
 	var old_preset := str(_settings.get("gfx_preset"))
@@ -387,6 +440,11 @@ func _check_offer() -> void:
 
 
 func _check_crash_question() -> void:
+	# tools/run_tests.sh runs this check with -- --graphics=arcade: a forced mode asks nothing (reason "cli"), so this
+	# one check runs as a start without it
+	var cli: Dictionary = CliArgs.all()
+	var cli_graphics: Variant = cli.get("graphics", null)
+	cli.erase("graphics")
 	var old_marker := str(_settings.get("marker_path"))
 	var old_mode := str(_settings.get("graphics_mode"))
 	_settings.set("marker_path", MARKER_TEST)
@@ -420,6 +478,8 @@ func _check_crash_question() -> void:
 	_settings.set("crash_guard_asked", false)
 	_settings.set("marker_path", old_marker)
 	_settings.set("graphics_mode", old_mode)
+	if cli_graphics != null:
+		cli["graphics"] = cli_graphics
 
 
 func _check_race() -> void:
