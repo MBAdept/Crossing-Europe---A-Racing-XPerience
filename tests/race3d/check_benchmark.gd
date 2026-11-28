@@ -31,6 +31,20 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## PERF (wave 8): the longest frames ([frame ms, process ms, physics ms, km], at most 5, the longest first, the first
+## one the scene's frame_ms_max) and the streamer's parts are in every scene's result.
+func _diagnosis_ok(d: Dictionary) -> bool:
+	var lf: Variant = d.get("long_frames")
+	if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 5 or not (d.get("streamer_ms_max_by") is Dictionary):
+		return false
+	var prev := INF
+	for e: Variant in lf:
+		if not (e is Array) or (e as Array).size() != 4 or float((e as Array)[0]) > prev:
+			return false
+		prev = float((e as Array)[0])
+	return absf(float((lf as Array)[0][0]) - float(d.get("frame_ms_max", -1.0))) <= 0.011
+
+
 func _check(check_name: String, ok: bool, msg: String = "") -> void:
 	_n += 1
 	print("CHECK %-16s %s  %s" % [check_name, "OK    " if ok else "FEHLER", msg])
@@ -114,6 +128,7 @@ func _run() -> void:
 		var d: Dictionary = s
 		nums_ok = nums_ok and float(d["avg_fps"]) > 0.0 and float(d["low1_fps"]) > 0.0 and float(d["low1_fps"]) <= float(d["avg_fps"]) + 0.05 \
 			and float(d["frame_ms_p99"]) >= float(d["frame_ms_p95"]) and int(d.get("frames", 0)) > 0 and float(d["script_ms"]) >= 0.0
+		nums_ok = nums_ok and _diagnosis_ok(d)
 	var res: Variant = _result.get("resolution", [])
 	_check("format", missing.is_empty() and q_ok and nums_ok and int(_result.get("version", 0)) == 1
 		and res is Array and (res as Array).size() == 2 and Gfx.PRESET_ORDER.has(str(_result.get("suggested_preset", ""))),

@@ -47,6 +47,9 @@ const FORMAT_VERSION := 1
 const SETTLE_S := 1.0            ## after the stage went live: late loads and the first frames are not measured
 const PREPARE_MAX_S := 120.0     ## a scene that is not live after this long ends the test ("timeout")
 const COUNTER_EVERY_S := 0.25    ## renderer counters are sampled this often
+## PERF (wave 8): the longest frames of a scene are kept with what the engine reports for them, so that a hitch on a
+## player's machine says where it lies: in the scripts (process), the physics, or neither (rendering, GPU, driver).
+const LONG_FRAMES := 5
 const MIN_SECONDS := 0.1
 
 enum Phase { IDLE, PREPARING, SETTLING, MEASURING }
@@ -70,6 +73,7 @@ var _own_scene := false              ## this node added the scene to the tree it
 var _phase_t0 := 0                   ## ticks (µs) when the phase began
 var _last_us := 0
 var _frame_ms := PackedFloat32Array()
+var _long_frames: Array = []         ## [frame ms, process ms, physics ms, stage km] – the LONG_FRAMES longest
 var _perf0: Dictionary = {}
 var _counters: Dictionary = {}       ## key -> [sum, samples, max]
 var _next_counter_us := 0
@@ -220,6 +224,7 @@ func _next_scene() -> void:
 	_scene_over = false
 	_settled = false
 	_frame_ms = PackedFloat32Array()
+	_long_frames = []
 	_counters = {}
 	_scene = _show_scene(setup)
 	if _scene == null or _scene.get("plan") == null:
@@ -300,7 +305,9 @@ func _process(_delta: float) -> void:
 				_next_counter_us = now
 				_perf0 = _perf()
 		Phase.MEASURING:
-			_frame_ms.append(float(now - _last_us) / 1000.0)
+			var frame_ms := float(now - _last_us) / 1000.0
+			_frame_ms.append(frame_ms)
+			_note_long_frame(frame_ms)
 			_last_us = now
 			if now >= _next_counter_us:
 				_next_counter_us = now + int(COUNTER_EVERY_S * 1000000.0)
@@ -334,6 +341,27 @@ func _perf() -> Dictionary:
 		if p is Dictionary:
 			return p
 	return {}
+
+
+## Keeps the LONG_FRAMES longest frames. The engine's process and physics times are those of the frame that just
+## ended – the one whose length is measured here (its process step ran before it was drawn).
+func _note_long_frame(frame_ms: float) -> void:
+	var low := -1
+	if _long_frames.size() >= LONG_FRAMES:
+		low = 0
+		for k in _long_frames.size():
+			if float(_long_frames[k][0]) < float(_long_frames[low][0]):
+				low = k
+		if frame_ms <= float(_long_frames[low][0]):
+			return
+	var km: Variant = _scene.get("pos_km") if _scene != null and is_instance_valid(_scene) else 0.0
+	var e := [snappedf(frame_ms, 0.01), snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
+		snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01),
+		snappedf(float(km) if km is float else 0.0, 0.01)]
+	if low < 0:
+		_long_frames.append(e)
+	else:
+		_long_frames[low] = e
 
 
 func _count(key: String, value: float) -> void:
@@ -406,7 +434,18 @@ func _scene_result(sc: Dictionary, measured_s: float) -> Dictionary:
 		"commit_ms_max_by": _max_by((p1.get("streamer", {}) as Dictionary).get("commit_by", {})),
 		# FIX-RINT (QA-RINT-BILD F-08): the longest parts of a frame over 8 ms with their place ([part, ms, km])
 		"spikes": p1.get("spikes", []),
+		# PERF (wave 8): the longest frames ([frame ms, process ms, physics ms, km], longest first) and the longest time
+		# of each part of the streamer's update ("trash", "path", "free", "wanted", "collect", "warm", "commit")
+		"long_frames": long_frames_sorted(_long_frames),
+		"streamer_ms_max_by": (p1.get("streamer", {}) as Dictionary).get("update_ms_max", {}),
 	}
+
+
+## The kept long frames, the longest first.
+static func long_frames_sorted(frames: Array) -> Array:
+	var out := frames.duplicate()
+	out.sort_custom(func(u: Array, v: Array) -> bool: return float(u[0]) > float(v[0]))
+	return out
 
 
 ## {"<builder>": {"max_ms": x, …}} of the streamer's statistics as {"<builder>": x}.
