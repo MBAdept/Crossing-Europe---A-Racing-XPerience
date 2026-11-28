@@ -2241,3 +2241,20 @@ KRITIK-R / AU-R2)**
   the mode "cli"); `tests/race3d/check_benchmark_pad.gd` (options → Leistungstest → B aborts → result → offer → back).
 - Docs: `docs/grafik-modi.md` (rescue switch, offers, checks), `docs/steam-deck.md` (Modern on the Deck, the
   §7 checklist), `docs/windows.md` (Modern, rescue switch, files).
+
+**A-39 QA2 and PERF preparation: network check, Leistungstest diagnosis (lead, wave 7)**
+- `tests/race3d/check_all_stages.gd` (§6 W7 QA2): every stage direction of the network in Modern, three short drives
+  each (start, middle, 0.5 km before the City Limits) with the autopilot in time-lapse; checks per drive: Modern
+  renderer, no fallback, the car got ahead, the chunk under the camera and the next one ahead committed in every
+  sampled frame ("no hole in the road" – the number of chunks built is no measure: on a twisty road everything within
+  the visibility by air can be loaded at the start). Leak check: the first two directions driven again, objects /
+  nodes / orphans / resources may not grow (24 / 0 / 0 / 4). The hook of `tools/run_tests.sh` drives every 8th
+  direction; `-- --full` all 130 (green on w7: 390 drives, no hole, +0, 1015 s). A single `--stage=` still fills the
+  shared caches during the leak pass (bounded: +65 objects over six rounds, then flat).
+- Leistungstest file (§4.8, fields added, none changed): per scene `long_frames` (the five longest frames,
+  `[frame ms, process ms, physics ms, km]`, longest first), `streamer_ms_max_by` (ChunkStreamer.update() parts
+  `trash, path, free, wanted, collect, warm, commit`), `hooks_ms_avg` (mean per renderer part over the measured
+  window; the parts add up to `script_ms`), `texture_mem_mb`, `buffer_mem_mb` (the §6 W8 budget is 260 MB of
+  textures – `video_mem_mb` also counts buffers and render targets). For PERF (wave 8): the Deck's ZS2 hitch (one
+  24-ms frame per 20 s on the motorway) and its `script_ms` over the 1.5-ms budget (city 1.74, mountains 1.69) get
+  their cause from the user's measurement with test build 3.
