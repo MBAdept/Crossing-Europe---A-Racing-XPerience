@@ -3020,3 +3020,136 @@ zu sehen ist. Fahrzeuge, Lichter, Schilder, der Sichtkorridor und die Fairness-S
   Arcades 0,7.
 - `tests/unit/race3d/test_terrain_builder.gd` `test_service_areas_are_lawn`: Rasen rechts an der Tankspur von
   Kiel – Hamburg, links und auf freier Strecke keiner, stetiges Ausblenden.
+
+## 21. Effekte und Feinschliff (Bauabschnitt R8)
+
+Vertrag Welle 7 (R8), A-37. Grundsatz: Die Effektstufen („Effekte“: Aus, Einfach, Voll) unterscheiden sich nur in
+Effekten; die Grundhelligkeit des Bildes bleibt (± 2 %), und nichts dunkelt ab, worauf der Spieler reagieren muss.
+
+### 21.1 Die Prüfung `tests/race3d/render/check_effects_levels.gd`
+
+Dieselbe Stelle, dieselbe eingefrorene Ansicht (ohne Verkehr, HUD verborgen), „Mittel“ mit Effekte 0, 1 und 2. Von
+jedem Paar (1/0, 2/0, 2/1) gelten die Bildpunkte, die sich um weniger als 0,03 in der Leuchtdichte unterscheiden, als
+Grundbild (was ein Effekt berührt – Tropfen, Gischt, Kontaktschatten, Lichtpunkte – unterscheidet sich stärker und
+bleibt draußen, wie die Schatten in `check_light_base` „schatten“). Deren mittlere Leuchtdichte darf sich höchstens um
+2 % unterscheiden, und sie müssen mindestens 70 % des Bildes sein – getrennt für den Boden unter dem Horizont und das
+ganze Bild. Szenen: Tag (S1 12 Uhr), Nacht (Dortmund – Frankfurt km 121, 22 Uhr), Regennacht (dieselbe Stelle),
+Regen am Tag (S1 15 Uhr), Tunnel bei Nacht (Elbtunnel, Hamburg – Hannover km 5,5; die Tunnellampen, der Pool
+echter Punktlichter 2/4/8). Was das Grundbild auslässt, fangen drei weitere Bedingungen (nach der unabhängigen
+Prüfung): Auf der Fahrbahn – Punkte auf dem Asphalt und auf den Fahrstreifenlinien 25–60 m voraus, jenseits des
+Spielerautos – dürfen höchstens 1 % auf der höheren Stufe um 0,03 oder mehr dunkler sein; bei „Voll“ behalten die
+hellen Bildpunkte (Lampen, Markierungen, Schilder) mit SSAO mindestens 98 % ihrer Leuchtdichte (auf derselben Ansicht
+mit und ohne SSAO); und die Nachbearbeitung zeigt bei „Voll“ im Regen Tropfen und bei „Aus“/„Einfach“ nichts. `--probe`
+misst zusätzlich, was SSAO und Glow allein ändern.
+
+| Szene | vor R8: 1/0 · 2/0 · 2/1 (Boden) | nach R8 |
+|---|---|---|
+| Tag | −0,09 · −0,21 · −0,12 % | +0,00 · −0,11 · −0,11 % |
+| Nacht | −0,82 · −1,17 · −0,36 % | +0,00 · −0,78 · −0,78 % |
+| Regennacht | −0,88 · −1,05 · −0,25 % | +0,45 · −0,25 · −0,74 % |
+| Regen am Tag | −0,23 · −0,33 · −0,15 % | +0,05 · −0,07 · −0,15 % |
+| Tunnel bei Nacht | – | +0,00 · −0,24 · −0,24 % |
+
+Vor R8 lag „Einfach“ nachts um 0,8–1,2 % unter „Aus“ – ein Viertel der Bildpunkte eine Stufe dunkler, nur weil Glow an
+war (21.2). Nach R8 sind „Aus“ und „Einfach“ in der Grundhelligkeit gleich; „Voll“ liegt durch SSAO etwas darunter.
+
+### 21.2 Glow: auf allen Stufen aus
+
+Gemessen mit `--probe` auf der eingefrorenen Ansicht bei „Voll“: Glow allein änderte 0,00–0,02 % der Bildpunkte
+(Schwelle HDR 1,0 – fast nichts im Bild ist heller; die Lichthöfe von Lampen und Rückleuchten sind Flares). Aber schon
+das Einschalten führt das Bild im Compatibility-Renderer über einen anderen Weg: Nachts wurden die fast schwarzen
+Werte oben im Bild auf 0 gedrückt – über die ganze Breite eine sichtbare Kante in Zeile 24 (Grün 0 → 8, ohne Glow ein
+Verlauf 0/3/5/8) –, und dunkle Verläufe zerfielen in Stufen (Höhenlinien auf der Fahrbahn, Bänder im Himmel; 3,8 %
+der Bildpunkte dunkler, Ø −0,3/255). Mischmodus (additiv, Screen, Softlight, Mix) und Glow-Stufen änderten daran
+nichts. Darum `glow: false` auf allen drei Stufen (Konfiguration und `Gfx.DEFAULT_LEVELS`): sauberere Nachtbilder und
+ein Vollbilddurchgang weniger auf dem Deck. Der Schalter bleibt für später.
+
+### 21.3 SSAO
+
+SSAO wirkt im Compatibility-Renderer von Godot 4.7.2 (Tag: 0,8 % der Bildpunkte – Leitplanken, unter dem Auto,
+Bäume; nachts kaum). `levels.ssao_quality` wurde bis R8 nie gesetzt; `quality.gd` setzt sie jetzt mit den anderen
+RenderingServer-Zuständen (`environment_set_ssao_quality`: 0 sehr niedrig, 1 niedrig, 2 mittel – der
+Compatibility-Renderer nimmt davon nur die Qualität, halbe Auflösung, Weichzeichnen und Abklingen gelten nur für
+Forward+) und stellt beim Verlassen von Modern die Projekteinstellung wieder her. „Voll“ nutzt Stufe 1. Im
+Compatibility-Renderer ist SSAO ein Nachbearbeitungsschritt, der das ganze fertige Bild multipliziert, Lichter
+eingeschlossen; die Prüfung sichert, dass helle Bildpunkte mindestens 98 % behalten. SSAO und seine Qualität wählen
+eine Variante des Nachbearbeitungs-Shaders; senkt der Wächter „Hoch“ oder „Steam Deck“ im Countdown auf „Mittel“, geht
+SSAO aus und diese Variante kann dann einmal übersetzt werden – vor dem Start, hingenommen (SSAO an zu lassen hieße,
+seine Kosten zu behalten). Mit der gesetzten Qualität wirkt SSAO stärker als vorher mit der
+Projekteinstellung: am Tag 2,3 % der Bildpunkte (vorher 0,8 %) – ein weicher Kontaktschatten ums Auto (die Fahrbahn
+im Mittel 0,7/255 dunkler, nur nahe am Auto), der Fuß der Leitplanken, Bäume. Angesehen: Das Auto steht fester auf der
+Straße; die Markierung neben dem Auto bleibt lesbar.
+
+### 21.4 Nachbearbeitung der Ebene 1 (`layers/post.gd`)
+
+Der im Kern reservierte Platz „post“ (`BuilderRegistry.LAYERS`) ist jetzt belegt: `layers/post.gd` mit
+`post.gdshader` auf Leinwandebene 1 – über dem 3D-Bild, unter der Überlagerung (2) und dem HUD (5). Auf derselben
+Ebene liegt der Nachlauf der Tunnelausfahrt (Umgebung, beim ersten Ausfahren angelegt); Godot ordnet Leinwände
+derselben Ebene nach dem Index des Knotens in seinem eigenen Elternknoten – heute kommt der Nachlauf zuerst (Index 2
+oder 3 unter der Umgebung, die Nachbearbeitung ist das zehnte Kind des Renderers). Jede liest das Bild, das sie
+vorfindet; beide Wirkungen bleiben in jeder Reihenfolge. Nur bei „Effekte: Voll“ (`levels.post_drops`, `post_speed`) und
+abschaltbar (`graphics.modern.post`); verborgen, solange nichts zu zeigen ist (dann keine Kopie des Bildes), und
+zwölf Bilder lang hinter dem Ladebild aufgewärmt.
+
+- **Tropfen auf der Linse** bei Regen, nicht im Tunnel: bis zu 16, so viele wie es regnet (`wet`). Jeder erscheint,
+  bleibt und vergeht in eigenem Takt der Spielzeit (gleiche Zeit, gleiches Bild – keine Wanduhr, kein Zufallszustand),
+  bei Tempo wandert er nach außen. Ein Tropfen zeigt das Bild dahinter umgekehrt und zum Rand hin stärker vergrößert,
+  mit Glanzpunkt oben links und feinem hellem Rand unten rechts – und er hellt nur auf (Maximum aus Bild und
+  Brechung): Er kann nichts dunkler machen.
+- **Tempo**: ab 150 km/h, ganz ab 240 km/h eine leichte Zoom-Unschärfe zum Fluchtpunkt im äußeren Siebtel jeder
+  Seite, unter dem Horizont auslaufend (höchstens 25 % am äußersten Rand), im Tunnel keine; die Mitte bleibt frei,
+  auf der Fahrbahn höchstens etwa 1 %; ein Schild am Rand bekommt sie erst in den letzten Augenblicken, bevor es das
+  Bild verlässt. 10 Proben, jeder Bildpunkt mit festem Versatz (interleaved gradient noise der Position) – die erste
+  Fassung mit 6 groben Proben zeigte Geisterbilder (ein Baumstamm doppelt). Die Tropfen wandern mit dem Tempo nach
+  außen, auch wenn die Unschärfe abgeschaltet ist.
+- **Konfiguration** (`graphics.modern.post`): beschädigte Einträge fallen auf die Startwerte zurück (`sanitized()`).
+- Gemessen (Regen Nacht und Tag, trocken, 230 km/h, mit/ohne Ebene): im Fahrbahnbereich 0 % der Bildpunkte dunkler.
+
+### 21.5 Nasse Fahrbahn bei „Voll“
+
+Probe, was Compatibility kann: Eine durchsichtige Fläche liest die Bildtextur einwandfrei, die Tiefentextur aber nur
+als 0 (bei MSAA 4× wie „Hoch“ und das Deck). Eine Bildraum-Spiegelung mit Tiefe ist damit nicht verlässlich. Die
+analytischen Spiegelungen (Lichtstreifen der Lampen und Fahrzeuglichter, Fresnel-Himmel auf nassem Asphalt, R4)
+laufen weiter auf allen Stufen – günstig und wie in Arcade. `wet_reflections` hat in v0.8.0 keine eigene Wirkung.
+Kandidat für später: die Fahrzeuge über eine zweite Kamera spiegeln (SubViewport an der Fahrbahn gespiegelt, nur
+Fahrzeuge, viertel Auflösung), die Fahrbahn liest sie bei Nässe mit Fresnel.
+
+### 21.6 Gischt
+
+Die Gischt (`layers/weather.gd`, `spray.gdshader`) gehört nach A-27 zu R8. Sie bleibt unverändert: Im Leistungstest
+(„Stadt bei Nacht im Regen“, alle Voreinstellungen) ist ihre Skriptzeit auf dieser Maschine nicht vom Rauschen zu
+trennen. Eine Gischt mit Zustand über mehrere Bilder (Fahnen) wäre ein sichtbarer Umbau ohne gemessenen Anlass.
+
+### 21.7 Leistung
+
+Eingebauter Leistungstest (`--bench=all`, 20 s je Szene, llvmpipe) vor und nach R8, je Voreinstellung:
+
+| Voreinstellung | Zeichenaufrufe Autobahn / Stadt Nacht Regen / Berg Tunnel | Primitive (Tausend) | Skriptzeit ms |
+|---|---|---|---|
+| Steam Deck | 175 / 169 / 106 → 176 / 169 / 105 | 160 / 254 / 133 → gleich | 3,5 / 3,8 / 3,5 → 3,1 / 4,2 / 3,2 |
+| Hoch | 195 / 226 / 134 → 195 / 227 / 133 | 178 / 316 / 165 → gleich | 2,6 / 3,7 / 3,5 → 3,5 / 3,7 / 3,2 |
+| Mittel | 172 / 169 / 105 → 172 / 168 / 105 | 145 / 235 / 124 → gleich | 2,6 / 3,3 / 3,5 → 3,3 / 3,3 / 3,0 |
+| Niedrig | 148 / 114 / 76 → 148 / 113 / 75 | 115 / 154 / 95 → gleich | 3,8 / 3,8 / 3,7 → 3,1 / 3,7 / 3,0 |
+
+Zeichenaufrufe und Primitive bleiben (die Nachbearbeitung ist ein Rechteck, nur wenn sie etwas zeigt). Die Skriptzeit
+schwankt auf dieser Maschine zwischen zwei Läufen um bis zu 0,9 ms in beide Richtungen – kein messbarer Unterschied.
+Die Tropfen werden trotzdem sparsam gerechnet (Takt einmal, Form je Tropfen, gepacktes Feld). Auf dem Deck spart der
+abgeschaltete Glow einen Vollbilddurchgang auf der GPU; was SSAO und die Nachbearbeitung dort kosten, misst PERF auf
+dem Gerät.
+
+### 21.8 Fallen (gemessen, Godot 4.7.2)
+
+1. **Glow im Compatibility-Renderer**: Schon das Einschalten (`Environment.glow_enabled`) führt das Bild durch einen
+   anderen Weg; fast schwarze Werte werden auf 0 gedrückt, dunkle Verläufe zerfallen in Stufen. Mischmodus und
+   Glow-Stufen ändern daran nichts.
+2. **`reflected_light_source`** ändert im Bild fast nichts: Fahrbahn, Gelände und Lack spiegeln den Himmel über eigene
+   Uniforms; die Radiance-Map des Himmels lesen nur Glas, Wasser und einige Bauwerke (SPECULAR > 0).
+3. **SSAO wirkt im Compatibility-Renderer** (Godot 4.7.2): Tag 0,8 % der Bildpunkte (Leitplanken, unter dem Auto,
+   Bäume), nachts kaum.
+
+### 21.9 Offene Punkte
+
+- **Ansehen auf dem Deck**: Tropfen und Tempo-Unschärfe sind in Standbildern und Prüfungen beurteilt; wie sie sich in
+  Bewegung anfühlen, zeigt erst das Spiel (abschaltbar: `graphics.modern.post`).
+- **Spiegelung der Fahrzeuge auf nasser Fahrbahn** (21.5): Kandidat nach v0.8.0.
+- **Kosten auf dem Gerät** (SSAO, Nachbearbeitung): PERF in Welle 8.
