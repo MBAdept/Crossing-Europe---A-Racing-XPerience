@@ -2128,3 +2128,39 @@ KRITIK-R / AU-R2)**
   `check_modern_audio.gd` delegation checks that the rain call arrived (`st.rain`) – the rain bed is silent in a
   tunnel like the session's rain; its race scenario expects traffic voices in both runs (the Modern sounds load
   without playback too); `test_modern_audio.gd` reads the rain bed and the Modern traffic classes.
+
+**A-36 AU-E: audio integration and levels (lead, wave 7)**
+- `tests/race/check_audio_modern.gd` is a render check, not a headless one: Movie Maker (the only way to mix the sound
+  frame-exact) does not run with the headless display server in Godot 4.7.2. It runs as the group `audio` of
+  `tools/run_render_checks.sh` (also in `all`), with the Arcade picture and the Modern sound (`--graphics=arcade
+  --sound=modern --audio-sync`): the sound does not read the renderer (Rule 4), and the Modern renderer under llvmpipe
+  costs 5–6× the time per picture. A file may give Godot options in a header line `## render-check-godot:` (`{tmp}`
+  is the runner's scratch folder). `tools/run_render_checks.sh` belongs to QA2 in wave 7: AU-E added the group
+  `audio`, that header line and the `AUDIO-CHECK` result lines; QA2 takes the file over with them.
+- Its limits beyond the wave-7 list: top speed `audio.modern.loudness.top_speed_lufs` ± `top_speed_tol_db` (AU-R) on
+  asphalt, every wheel on the road – the plan's reference; concrete sections are louder by design (AU-C1); small
+  speaker: a 4th-order 180-Hz high-pass costs full throttle at most 6 dB, idle stays above −40 LUFS; music ≥ 5 dB
+  under the whole mix at full throttle (plan 8); tunnel: the whole mix 1–4 dB louder than before the portal at
+  120 km/h, the gain of `MEnv` over the car within 3 dB from second to second, T20 broadband and in the band
+  250 Hz–1 kHz 0.8–3.5 s; worst case ≤ −0.5 dBTP at the output at "Gesamtlautstärke" 1.0 (the Master fader is a plain
+  gain after every limiter) and, measured at the end of MMaster before the shared Arcade limiter, ≤ the plan's −1 dBTP
+  (`loudness.true_peak_dbtp`) – at the output the Arcade limiter would hide a failing Modern limiter; no sample at
+  full scale. Every scenario starts with the Modern profile built afresh (the profile carries random state from stage
+  to stage); the stage's radars are taken out while it runs (a flash would start a chase). `--only` without a
+  matching scenario fails.
+- "One full race recorded per profile": Kiel – Nürnberg through the real GameFlow (`tools/audio/record_race.sh`,
+  `tools/audio/record_race.gd`, `run_race.gd --dwell --timeline`), autopilot, both profiles with the Arcade picture
+  (Rule 4, as above); the sound is taken behind the Arcade limiter on Master, as it reaches the speakers.
+- Tunnel preset of `EnvAcoustics` (A-35): taps −10 dB, reverb room 0.86, wet 0.22, high-pass 0.12 = 720 Hz (was
+  −7 / 0.86 / 0.30 / 0.03): the tunnel lifted the whole mix by 5.3 dB, and the narrow comb resonances of the reverb
+  pumped on the engine's low orders (the reverb over the car swung by up to 6 dB from second to second); now +3.2 dB,
+  steady within 2.5 dB, T20 1.6 s broadband and 2.9 s in the mid band. A high-pass of 0.25 (1.5 kHz) was steadier
+  but took the engine's body out of the reverb (−16 dB at 250 Hz, now −9 dB).
+- New key `audio.modern.car_trim_db` (± 6 dB, per vehicle id): the level of the car group `MCar` per car, applied
+  with the volumes when the vehicle changes (`ModernMix.static_db`). Gran Turismo −0.5, Kombi −0.3, Limousine +0.3:
+  the Gran Turismo reached −14.0 LUFS at top speed, the edge of the plan; now every car is −15.0 … −14.4 LUFS at top
+  speed and −17.0 … −15.8 LUFS at full throttle.
+- `check_attract.gd` follows the Modern profile's MusicDirector (with Modern the AudioManager's own player stays
+  silent) and checks MSfx muted / MMusic playing in the demo.
+- Not done: race tracks 4–5 (contract: only if everything else is done; 6.5 MB of the music budget left, two tracks at
+  q5 need about 7.4 MB). Wine smoke test with the engine thread stays with QA3.

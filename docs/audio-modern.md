@@ -1655,7 +1655,7 @@ Panoramas:
 | Einschnitt | 27 / 41 | −10 dB | – | 0,40 / 0,45 / 0,06 |
 | Stadt | 47 / 71 | −12 dB | – | 0,55 / 0,50 / 0,09 |
 | Brücke | 17 / 23 | −23 dB | – | 0,25 / 0,65 / 0,015 |
-| Tunnel | 11 / 16 | −10 dB (AU-E; vorher −7) | – | 0,96 / 0,40 / 0,22, Hochpass 0,25 (AU-E; vorher 0,86 / 0,40 / 0,30, 0,03) |
+| Tunnel | 11 / 16 | −10 dB (AU-E; vorher −7) | – | 0,86 / 0,40 / 0,22, Hochpass 0,12 = 720 Hz (AU-E; vorher 0,86 / 0,40 / 0,30, 0,03) |
 | Dach | 9 / 13 | −9 dB | – | 0,40 / 0,50 / 0,11 |
 
 Die Zone kommt aus dem Feed; der Tunnel aus der Kamera (`frame.tunnel`, wie in Arcade) – fährt das Auto schon in die
@@ -1793,7 +1793,7 @@ gemessen < 0,3 ms je Bild).
   (Tonfolgen mit gleitender Tonhöhe) – ob sie natürlich klingen, zeigt erst das Ohr. Pegel und Raten stehen in
   `audio.modern.ambience` / `traffic` / `env`.
 - **Lautheit im Tunnel**: erledigt mit AU-E (Abschnitt 17.3) – der Tunnel hob die ganze Mischung bei 120 km/h um
-  5,3 dB, und sein Hall pumpte auf den tiefen Motorordnungen; jetzt +3,3 dB, gleichmäßig.
+  5,3 dB, und sein Hall pumpte auf den tiefen Motorordnungen; jetzt +3,2 dB, Schwankung 2,5 statt 6 dB.
 - **Breite im Leerlauf**: bleibt mono (0,99), siehe 16.3.
 - **Budget**: 22,23 von 23 MB – für weitere Klänge bleiben 0,77 MB (AU-E, Nacharbeit).
 - **Donner und Länder-Martinshörner**: nicht in v0.8.0 (keine Blitze; Vertrag §1).
