@@ -15,7 +15,7 @@ extends SceneTree
 ## pixels. Separately for the ground (below the horizon) and the whole picture.
 ##   tag         S1 Kiel – Hamburg km 2, 12:00, clear
 ##   nacht       Dortmund – Frankfurt km 121, 22:00, clear (country autobahn: headlights, rear lights, stars)
-##   laternen    Kassel – Würzburg km 61.6, 22:00, clear (static lamps: the pool of real omni lights is 2/4/8)
+##   tunnel      Elbtunnel (Hamburg – Hannover km 5.5), 22:00: the tunnel lamps – the pool of real omni lights is 2/4/8
 ##   regen       Dortmund – Frankfurt km 121, 22:00, rain (wet road, reflections, drops, spray)
 ##   regen_tag   S1 Kiel – Hamburg km 2, 15:00, rain
 ## With --probe also: how many pixels each effect of "Voll" changes on its own (SSAO, glow, sky reflections switched
@@ -30,7 +30,7 @@ const MIN_BASE_SHARE := 0.70    ## the base must be at least this share of the p
 const SCENES := {
 	"tag": {"stage_id": "kiel_hamburg", "from_city": "kiel", "start_km": 2.0, "hour": 12.0, "weather": "normal", "vehicle": "limousine", "seed": 11},
 	"nacht": {"stage_id": "dortmund_frankfurt", "from_city": "dortmund", "start_km": 121.0, "hour": 22.0, "weather": "normal", "vehicle": "gran_turismo", "seed": 14},
-	"laternen": {"stage_id": "kassel_wuerzburg", "from_city": "kassel", "start_km": 61.6, "hour": 22.0, "weather": "normal", "vehicle": "kombi", "seed": 12},
+	"tunnel": {"stage_id": "hamburg_hannover", "from_city": "hamburg", "start_km": 5.5, "hour": 22.0, "weather": "normal", "vehicle": "kombi", "seed": 12},
 	"regen": {"stage_id": "dortmund_frankfurt", "from_city": "dortmund", "start_km": 121.0, "hour": 22.0, "weather": "rain", "vehicle": "gran_turismo", "seed": 14},
 	"regen_tag": {"stage_id": "kiel_hamburg", "from_city": "kiel", "start_km": 2.0, "hour": 15.0, "weather": "rain", "vehicle": "limousine", "seed": 11},
 }
