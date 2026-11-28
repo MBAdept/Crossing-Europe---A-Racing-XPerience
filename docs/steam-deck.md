@@ -348,6 +348,37 @@ unten berücksichtigen das.
   dem Spiel den Fokus nimmt (dann pausiert es), Standby (die Regel ist geprüft, ein echter Schlafzustand nicht).
 - **Leistung, Akku und Ton auf dem Gerät**: CPU-Zeiten auf dem Deck, PipeWire-Aussetzer beim Motorstart.
 
+## Modus „Modern“ auf dem Deck (v0.8.0)
+
+- **Erster Start**: „GRAFIK WÄHLEN“ zeigt Arcade und Modern; auf dem Deck ist **Modern** vorausgewählt („EMPFOHLEN FÜR
+  DIESEN RECHNER“), A übernimmt. Die Qualität ist dann die Voreinstellung **„Steam Deck“** (unten); beides lässt sich
+  jederzeit in Optionen → GRAFIK ändern, „Klang: Wie Grafik“ folgt.
+- **Langsamkeits-Wächter**: Läuft der Countdown einer Etappe zu langsam, senkt das Spiel die Qualität für diese Etappe
+  eine Stufe („Steam Deck“ → „Mittel“) und sagt es im HUD. Auf dem Ergebnisbildschirm steht dann „Qualität senken“
+  (die gesenkte Stufe auch für die nächsten Etappen behalten) bzw. auf der niedrigsten Stufe „Zu Arcade wechseln“.
+- **Absturzwächter**: Bricht ein Start in Modern ab, bevor die Etappe 2 s gezeichnet hat (Absturz, Hänger, aber auch
+  **Steam → „Spiel beenden“ während eine Etappe lädt**), läuft der nächste Start in Arcade und fragt auf dem Titel:
+  „Bei Arcade bleiben“ (nur dieser Start) oder „Modern noch einmal versuchen“. Erst beim zweiten Mal in Folge
+  speichert „Bei Arcade bleiben“ die Grafik Arcade. Die Frage kommt je Start nur einmal.
+- **Notschalter**: Startet Modern gar nicht, in Steam → Eigenschaften des Spiels → **Startoptionen**:
+  `%command% -- --graphics=arcade` – das Spiel startet dann immer in Arcade, bis die Zeile wieder gelöscht ist.
+- **Leistungstest**: Optionen → GRAFIK → „Leistungstest“ (drei Szenen je 20 s, B bricht ab). Das Ergebnis steht in
+  `~/.local/share/godot/app_userdata/Crossing Europe – A Racing Xperience/leistungstest.json` (der Pfad steht auch auf
+  der Ergebnisseite) – diese Datei mitschicken.
+
+**Prüfliste am Gerät** (etwa 15 Minuten, Vertrag §7):
+
+1. Erster Start im Spielmodus: Welche Karte ist vorausgewählt, ist die Voreinstellung „Steam Deck“?
+2. Optionen → GRAFIK → Leistungstest, `leistungstest.json` schicken.
+3. Kiel – Hamburg in Modern mit der Leistungsanzeige des Decks: Bilder/s auf der freien Autobahn, in dichtem
+   Verkehr, in der Stadt; Ruckler, wenn etwas zum ersten Mal erscheint.
+4. Eine Nachtetappe im Regen: Scheinwerfer, Blendung, Lesbarkeit der Schilder, Bilder/s.
+5. Auf Arcade umschalten und zurück.
+6. Bildrate 40/45, Akku und Lüfter.
+7. Angedockt an 1080p.
+8. Standby und Aufwachen mitten in einem Modern-Rennen.
+9. Bildschirmfotos von allem, was falsch aussieht – mit Etappe und km aus dem HUD.
+
 ## Leistungstest Modern auf dem Deck (v0.8.0, gemessen)
 
 Messung auf echter Hardware (27.11.2026): Deck OLED (APU „Custom GPU 0932“, Mesa 26.1, 90 Hz), 1280×800, Optionen →

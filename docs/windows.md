@@ -76,6 +76,36 @@ Einstellungen“): `OpenGL API 4.6 … NVIDIA …` ist das OpenGL des Grafiktrei
   vorher die Dateinamenerweiterungen einblenden – die Datei darf nicht `override.cfg.txt` heißen. Löschen der Datei
   stellt den Normalzustand wieder her.
 
+## Modus „Modern“ (v0.8.0)
+
+Neben dem gewohnten Bild („Arcade“) zeichnet v0.8.0 auf Wunsch eine echte 3D-Welt („Modern“). Beim ersten Start fragt
+„GRAFIK WÄHLEN“, welcher Modus es sein soll; die Karte, die zu diesem Rechner passt, ist vorausgewählt. Beides lässt
+sich jederzeit in Optionen → GRAFIK ändern.
+
+- **Voraussetzungen**: dieselben wie oben (OpenGL 3.3 oder ANGLE). Für flüssige 60 Bilder/s in Modern eine eigene
+  Grafikkarte oder eine aktuelle Prozessorgrafik; auf Software-Grafik („Microsoft Basic Display Adapter“) und
+  schwachen Grafikchips empfiehlt die Auswahl Arcade. Wie schnell es läuft, misst Optionen → GRAFIK →
+  „Leistungstest“ (drei Szenen je 20 s, Ergebnis in `leistungstest.json`, Tabelle unten).
+- **Selbsttest**: Vor der ersten Modern-Etappe zeichnet das Spiel ein kleines Testbild. Kann der Grafiktreiber Modern
+  nicht darstellen, läuft die Etappe in Arcade weiter und eine Meldung sagt es.
+- **Absturz-Frage**: Ist das Spiel in Modern abgestürzt oder hängen geblieben (oder wurde es beendet, während eine
+  Etappe lud), läuft der nächste Start in Arcade, und der Titel fragt: „Bei Arcade bleiben“ oder „Modern noch einmal
+  versuchen“. Erst beim zweiten Mal in Folge speichert „Bei Arcade bleiben“ die Grafik Arcade.
+- **Zu langsam**: Ist eine Etappe im Countdown zu langsam, senkt das Spiel die Qualität für diese Etappe; auf dem
+  Ergebnisbildschirm stehen dann „Qualität senken“ bzw. „Zu Arcade wechseln“.
+- **Notschalter**, wenn Modern gar nicht startet: Verknüpfung auf `CrossingEurope.exe` anlegen (wie oben bei
+  „Fehlerbehebung: Grafik“) und im Feld **Ziel** hinter `…\CrossingEurope.exe"` ein Leerzeichen und
+  `-- --graphics=arcade` anfügen. Dauerhaft ohne Verknüpfung: eine `game_config.json` neben die `.exe` legen (siehe
+  „Werte und Strecken anpassen“) mit dem Inhalt
+
+  ```json
+  {"graphics": {"force_mode": "arcade"}}
+  ```
+
+  Danach in den Optionen „Grafik: Arcade“ wählen und die Datei wieder löschen.
+- **Prüfen** (Vertrag §7): normal starten und einmal mit `--rendering-driver opengl3_angle`; jeweils Titel,
+  Fahrzeugwahl, eine Tagesetappe und eine Nachtetappe im Regen in Modern.
+
 ## Bildschirm
 
 - Beim ersten Start richtet sich das Spiel nach dem Bildschirm: Wo ein 1280×720-Fenster samt Titelleiste nicht passt,
@@ -103,9 +133,11 @@ also `C:\Users\<Name>\AppData\Roaming\Godot\app_userdata\…`. Am einfachsten Wi
 
 | Datei | Inhalt |
 |---|---|
-| `settings.json` (+ `.bak`) | Optionen: Lautstärken, Vollbild, Spielername, Filter der Bestenlisten |
+| `settings.json` (+ `.bak`) | Optionen: Lautstärken, Vollbild, Spielername, Filter der Bestenlisten, Grafikmodus und -qualität, Klang |
 | `savegame.json` (+ `.bak`) | laufendes Rennen, nach jeder Etappe gespeichert; `.bak` ist der vorige Stand |
 | `leaderboards.json` (+ `.bak`) | Bestenlisten aller Etappen und Rennen |
+| `leistungstest.json` | Ergebnis des letzten Leistungstests (Optionen → GRAFIK) – bei Fragen zur Leistung mitschicken |
+| `modern_start.lock`, `modern_start.strikes` | Absturzwächter des Modus Modern: liegt die erste beim Start noch da, wurde Modern nicht richtig beendet (Absturz-Frage) |
 | `logs\godot.log` | Protokoll des letzten Starts, ältere mit Datum daneben – bei Fehlern mitschicken |
 | `shader_cache\` | zwischengespeicherte Shader, darf gelöscht werden |
 
