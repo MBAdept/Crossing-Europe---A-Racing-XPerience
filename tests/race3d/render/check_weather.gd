@@ -6,7 +6,8 @@ extends SceneTree
 ## Every picture: Kiel – Hamburg km 2 (S1) without traffic, HUD hidden, the session stopped after STEPS simulation
 ## steps and the frozen view drawn again – the same frame with and without a part of the weather (the layers' debug
 ## switches), so a difference is that part alone.
-##   teilchen   rain and snow in the air at every „Effekte“ level (presets „Niedrig“ 0, „Steam Deck“ 1, „Hoch“ 2):
+##   teilchen   rain and snow in the air at every „Effekte“ level (presets „Niedrig“ 0, „Mittel“ 1, „Hoch“ 2 – R8:
+##              „Steam Deck“ has had „Effekte: Voll“ like „Hoch“ since A-30, so it was no step between them):
 ##              the precipitation changes at least MIN_RAIN_PX / MIN_SNOW_PX pixels, more with every level; two
 ##              pictures of the same frame are identical (stateless particles, Rule 10)
 ##   gischt     rain, 120 km/h: spray behind the player's car – puffs in the snapshot and pixels that change; at
@@ -179,7 +180,7 @@ func _check_teilchen() -> void:
 	var parts: Array[String] = []
 	for kind: String in ["rain", "snow"]:
 		var last := 0
-		for preset: String in ["low", "deck", "high"]:
+		for preset: String in ["low", "medium", "high"]:
 			CliArgs.all()["gfx-preset"] = preset
 			var sc: Node = await _stage("modern", {"weather": kind})
 			var wl: Object = _weather_layer(sc)

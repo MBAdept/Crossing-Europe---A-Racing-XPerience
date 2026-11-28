@@ -565,7 +565,7 @@ Gemessen auf der Test-VM (llvmpipe): 164–325 ms beim ersten Lauf, 49–86 ms d
 
 Eine Qualität sind fünf Werte: `shadows` 0–3 (Aus, Niedrig, Mittel, Hoch), `details` 0–2 (Niedrig, Mittel, Hoch),
 `scale` (3D-Auflösung in Prozent), `aa` 0–2 (Aus, MSAA 2×, MSAA 4×), `effects` 0–2 (Aus, Einfach, Voll).
-Voreinstellungen (config `graphics.presets`): `deck` {1, 1, 100, 1, 1}, `low` {0, 0, 75, 0, 0}, `medium`
+Voreinstellungen (config `graphics.presets`): `deck` {2, 2, 100, 2, 2} (seit A-30, nach den Messungen auf dem Deck), `low` {0, 0, 75, 0, 0}, `medium`
 {2, 1, 100, 1, 1}, `high` {3, 2, 100, 2, 2}; `custom` = die eigenen Werte des Spielers. `Gfx.levels()` macht daraus
 mit config `graphics.levels` ein flaches Wörterbuch für `ModernRenderer.apply_quality()`:
 
@@ -627,7 +627,7 @@ nach einem Modern-Renderer ein Arcade-Renderer entsteht (Moduswechsel oder Rück
 lädt jeder Arcade-Start: sie ruft den Modern-Code nur über Skriptpfade auf (keine Klasse des Modern-Renderers als Typ).
 
 Signal `quality_lowered(preset)`: Der Wächter des Modern-Renderers (`perf_probe.gd`, D34 c) hat die Voreinstellung
-während des Countdowns einmal gesenkt (Hoch → Mittel → Niedrig, Steam Deck und Eigene → Niedrig). Die Sitzung zeigt im
+während des Countdowns einmal gesenkt (Hoch → Mittel → Niedrig, Steam Deck → Mittel, Eigene → Niedrig). Die Sitzung zeigt im
 HUD „Das Bild läuft zu langsam – die Grafikqualität ist für diese Etappe auf „…“ gesenkt.“ und schreibt das
 Ergebnisfeld `gfx_lowered` (die gesenkte Voreinstellung); gespeichert wird nichts, die nächste Etappe beginnt wieder
 mit der gewählten Qualität.
