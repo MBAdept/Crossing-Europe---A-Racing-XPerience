@@ -120,7 +120,10 @@ const ATTACH_MAX := 8              ## attachments per model at most (item number
 ## keep the earlier picture, so the panels of stations, borders and gantries keep their sharp lettering, check_structures
 ## "zieltor"):
 ##   cutout_bias 2        the alpha test of baked_cutout two mip levels coarser (railings, leaf cards flicker less,
-##                        lead decision 3; the bake keeps the coverage of every level, A-22)
+##                        lead decision 3; the bake keeps the coverage of every level, A-22) – per model from
+##                        graphics.modern.props.cutout_bias (cutout_bias_of(); QA2 Q2-B02: the power pylon's lattice
+##                        atlas is built for the colour's own level – two levels coarser its struts fell through the test
+##                        from ~100 m and the mast broke up into dashes)
 ##   window_ramp 0.6      the night atlas at its full light from ce_night 0.6 (Arcade's light layer: lights 0.65 at 19:30)
 ##   window_cover 1       a lit window replaces the facade's lit colour (lead decision 4)
 ## and albedo_bias / albedo_bias_m per model (albedo_bias_of(): graphics.modern.props.albedo_bias) – the colour up to that
@@ -163,6 +166,7 @@ var _lod_fade := LOD_FADE
 var _lod0_override: Dictionary = {} ## model id -> lod0 distance (m at "Mittel"), graphics.modern.props.lod0_m
 var _far_sun: Dictionary = {}       ## class ("building", "tree", …) or model id -> mean shadowed share of the sun
 var _albedo_bias: Dictionary = {}   ## "default" or model id -> [mip bias of the colour far away, from m, to m] (QR7c-04)
+var _cutout_bias: Dictionary = {}   ## "default" or model id -> mip bias of the alpha test of baked_cutout (Q2-B02)
 var _banded: Dictionary = {}        ## model id -> true: its materials carry the bands of the current levels
 var _bands: Dictionary = {}         ## model id -> {rep: Vector4}
 var _models_seen: Dictionary = {}   ## model id -> a set it was drawn for (quality_lowered)
@@ -220,6 +224,9 @@ func _read_config(cfg: Dictionary) -> void:
 		var ab: Variant = pd.get("albedo_bias", {})
 		_albedo_bias = (ab as Dictionary).duplicate() if ab is Dictionary else {}
 		_albedo_bias.erase("_doc")
+		var cb: Variant = pd.get("cutout_bias", {})
+		_cutout_bias = (cb as Dictionary).duplicate() if cb is Dictionary else {}
+		_cutout_bias.erase("_doc")
 	_banded.clear()
 
 
@@ -327,6 +334,16 @@ func albedo_bias_of(model_id: String) -> Vector3:
 	return Vector3(maxf(0.0, float(v)), 30.0, 120.0)
 
 
+## QA2 (Q2-B02): the mip bias of a model's alpha test (baked.gdshader cutout_bias): its own entry of
+## graphics.modern.props.cutout_bias, else "default", else PROP_LOOK's value.
+func cutout_bias_of(model_id: String) -> float:
+	var fallback := 0.0
+	for l: Array in PROP_LOOK:
+		if str(l[0]) == "cutout_bias":
+			fallback = float(l[1])
+	return maxf(0.0, float(_cutout_bias.get(model_id, _cutout_bias.get("default", fallback))))
+
+
 ## Puts the bands and the far light of a model on the materials of its representations (main thread). set_id: a set
 ## the model is drawn for (its class and whether it casts at the current shadow level).
 func _ensure_bands(model_id: String, set_id: String) -> void:
@@ -348,6 +365,7 @@ func _ensure_bands(model_id: String, set_id: String) -> void:
 			m.set_shader_parameter("far_sun", fs)
 			for l: Array in PROP_LOOK:
 				m.set_shader_parameter(str(l[0]), l[1])
+			m.set_shader_parameter("cutout_bias", cutout_bias_of(model_id))
 			var ab := albedo_bias_of(model_id)
 			m.set_shader_parameter("albedo_bias", ab.x)
 			m.set_shader_parameter("albedo_bias_m", Vector2(ab.y, ab.z))

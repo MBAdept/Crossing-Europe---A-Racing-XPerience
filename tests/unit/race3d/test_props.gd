@@ -503,6 +503,9 @@ func test_chunk_lod_shows_one_representation() -> void:
 	for mat: ShaderMaterial in b.library.rep_materials("props/tree_oak", "lod0"):
 		assert_eq(mat.get_shader_parameter("lod_band"), b0, "das Band steht auf dem Material von lod0")
 		for l: Array in Props.PROP_LOOK:
+			if str(l[0]) == "cutout_bias":
+				assert_eq(mat.get_shader_parameter("cutout_bias"), b.cutout_bias_of("props/tree_oak"), "Alpha-Test-Bias der Eiche")
+				continue
 			assert_eq(mat.get_shader_parameter(str(l[0])), l[1], "Requisitenbild %s auf dem Material" % str(l[0]))
 	for mat: ShaderMaterial in b.library.rep_materials("props/tree_oak", "lod1"):
 		assert_eq(mat.get_shader_parameter("lod_band"), b1, "… und auf dem von lod1")
@@ -1570,6 +1573,35 @@ func test_chunk_lod_walks_only_at_thresholds() -> void:
 		if c.has_meta(&"band") and str(c.get_meta(&"rep")) == "lod0":
 			on0 = (c as Node3D).visible
 	assert_true(on0, "lod0 schon 1 m vor seinem Band an (Spielraum LOD_STEP_M, %.1f m seitlich)" % lat)
+	parent.free()
+	_cleanup()
+
+
+## QA2 (Q2-B02): the alpha test of baked_cutout two mip levels coarser for every model but the power pylon – its lattice
+## atlas is built for the colour's own level (struts 2.5 texels, halo 3 texels); two levels coarser it broke up into dashes
+## from ~100 m (A/B Pannonische Ebene, "Steam Deck"). The value reaches the pylon's material.
+func test_cutout_bias_per_model() -> void:
+	var b := Props.new()
+	b._read_config(cfg())
+	assert_eq(b.cutout_bias_of("props/power_pylon"), 0.0, "Strommast: Alpha-Test auf der Stufe der Farbe")
+	for mid: String in ["props/city_german_mietshaus", "props/bridge_truss_arch", "props/tree_oak"]:
+		assert_eq(b.cutout_bias_of(mid), 2.0, "%s: zwei Stufen gröber (R7c)" % mid.get_file())
+	b._cutout_bias = {}
+	assert_eq(b.cutout_bias_of("props/power_pylon"), 2.0, "ohne Konfiguration: der Wert von PROP_LOOK")
+	b._read_config(cfg())
+	var t := _track()
+	_put(t, 198, {"kind": "prop", "set": "props/power_pylon", "side": 1, "x": _x(t, 1, 30.0), "scale": 1.0})
+	var ctx := _ctx(t, 6)
+	var parent := Node3D.new()
+	b.commit(ctx, b.build(ctx, b.collect(ctx)), parent)
+	var mid := str((b.library.sets["props/power_pylon"] as Dictionary)["variants"][0])
+	var n := 0
+	for rep: String in b.model_bands(mid):
+		for mat: ShaderMaterial in b.library.rep_materials(mid, rep):
+			if mat.shader != null and mat.shader.code.contains("cutout_bias"):
+				assert_eq(float(mat.get_shader_parameter("cutout_bias")), 0.0, "%s %s: cutout_bias 0 auf dem Material" % [mid.get_file(), rep])
+				n += 1
+	assert_true(n >= 1, "Material des Strommasts geprüft (%d)" % n)
 	parent.free()
 	_cleanup()
 
