@@ -1649,7 +1649,7 @@ Panoramas:
 | Einschnitt | 27 / 41 | −10 dB | – | 0,40 / 0,45 / 0,06 |
 | Stadt | 47 / 71 | −12 dB | – | 0,55 / 0,50 / 0,09 |
 | Brücke | 17 / 23 | −23 dB | – | 0,25 / 0,65 / 0,015 |
-| Tunnel | 11 / 16 | −7 dB | – | 0,86 / 0,40 / 0,30 |
+| Tunnel | 11 / 16 | −10 dB (AU-E; vorher −7) | – | 0,86 / 0,40 / 0,22 (AU-E; vorher 0,30) |
 | Dach | 9 / 13 | −9 dB | – | 0,40 / 0,50 / 0,11 |
 
 Die Zone kommt aus dem Feed; der Tunnel aus der Kamera (`frame.tunnel`, wie in Arcade) – fährt das Auto schon in die
@@ -1786,9 +1786,9 @@ gemessen < 0,3 ms je Bild).
 - **Hören**: alle Betten, Rufe, Verkehrsklänge, das Martinshorn und die Raumklänge. Die Vogelrufe sind Modelle
   (Tonfolgen mit gleitender Tonhöhe) – ob sie natürlich klingen, zeigt erst das Ohr. Pegel und Raten stehen in
   `audio.modern.ambience` / `traffic` / `env`.
-- **Lautheit im Tunnel**: Hall und Reflexionen heben im Tunnel alles um 3–5 dB (gemessen im schlimmsten Fall); im
-  gewöhnlichen Tunnel mit Lkw bei 80 km/h erreicht der Begrenzer seine Obergrenze in einem einzigen Frame.
+- **Lautheit im Tunnel**: erledigt mit AU-E (Abschnitt 17.3) – der Tunnel hob die ganze Mischung bei 120 km/h um
+  5,3 dB, jetzt um 3,7 dB (Taps −10 statt −7 dB, Hallanteil 0,22 statt 0,30).
 - **Breite im Leerlauf**: bleibt mono (0,99), siehe 16.3.
 - **Budget**: 22,23 von 23 MB – für weitere Klänge bleiben 0,77 MB (AU-E, Nacharbeit).
 - **Donner und Länder-Martinshörner**: nicht in v0.8.0 (keine Blitze; Vertrag §1).
-- **AU-E**: Ambiente- und Verkehrspegel gegen die ganze Mischung im Spiel nachhören; `check_audio_modern.gd`.
+- **AU-E**: `check_audio_modern.gd` und die Rennaufnahmen je Profil – Abschnitt 17. Nachhören bleibt beim Nutzer.
