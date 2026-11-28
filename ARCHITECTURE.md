@@ -410,12 +410,14 @@ Grafikmodi (v0.8.0, §15), alle optional:
 | `--audio-sync` | synchroner Motor-Mixer des Klangprofils „Modern“ (Tests, Movie Maker) |
 | `--shot-fast` | `Screenshotter`: das Bild wird erst kurz vor jeder Aufnahme wieder berechnet (mit `--fixed-fps`; in „Arcade“ dieselben Bilder, etwa 4–5× schneller unter Software-OpenGL). Während eine Modern-Etappe vorbereitet wird, rechnet er weiter – Selbsttest und Aufwärmen warten auf gezeichnete Bilder. |
 | `--shot-fast-lead=<s>` | Vorlauf von `--shot-fast` (Vorgabe 0,1 s). Was der `RenderingServer` beim Zeichnen selbst fortschreibt – GPU-Partikel vor allem – steht ohne Bild still (gemessen: 1.307 statt 20.191 helle Pixel nach 114 ausgelassenen Bildern): Modern-Bilder mit solchen Effekten brauchen mindestens deren längste Lebensdauer als Vorlauf oder kein `--shot-fast`. |
-| `--bench=<szene\|all>`, `--bench-out=<datei.json>` | Leistungstest-Szenen fahren und beenden (ab Welle 2) |
-| `--no-chooser` | die Auswahl „GRAFIK WÄHLEN“ beim ersten Start nie zeigen (ab Welle 2) |
+| `--bench=<szene\|all>`, `--bench-out=<datei.json>`, `--bench-seconds=<s>` | Leistungstest-Szenen fahren und beenden |
+| `--no-chooser` | die Auswahl „GRAFIK WÄHLEN“ beim ersten Start nie zeigen |
 
-In Welle 0 wertet der Kern `--graphics`, `--gfx-preset`, `--gfx`, `--gfx-sync` (an den Renderer gereicht),
-`--gfx-debug=fail`, `--sound`, `--shot-fast` und `--shot-fast-lead` aus; die übrigen Argumente gehören den Paketen,
-die sie umsetzen.
+Modus, Qualität und Klangprofil löst `Settings` auf (§15.1), `--gfx-sync` reicht die Rennsitzung an den Renderer
+weiter (`prepare(ctx).sync`), `--gfx-debug` liest der Renderer „Modern“ selbst, `--shot-fast` gehört dem
+`Screenshotter`. Die Menü-Beispiele der Grafikmodi (`--screen=graphics_choice`, `--screen=benchmark --bench-sample=…`,
+`--sample-crash-guard`, `--sample-gfx-fallback`, `--sample-gfx-lowered`, `--sample-gfx-too-slow` …) stehen in
+[docs/grafik-modi.md](docs/grafik-modi.md) „Kommandozeile (Ergänzungen)“.
 
 ## 14. Tests, Screenshots, Build
 
@@ -440,6 +442,11 @@ die sie umsetzen.
   absoluter Pfad des Aufrufers gilt) und einen Mesa-Shader-Cache. Eine Datei fällt auch durch, wenn ein Shader
   nicht übersetzt (`SHADER ERROR`, `Shader compilation failed` – so ein Material zeichnet einfach nichts).
 - `tools/golden.sh make|check [filter]|list|compare <a> <b>` – **Bildgleichheit von „Arcade“ mit v0.7.0** (§15.6).
+- `tests/race3d/check_all_stages.gd` – **jede Etappenrichtung des Netzes in „Modern“** (headless, Autopilot im
+  Zeitraffer, je Richtung drei kurze Fahrten: Start, Mitte, City Limits): kein Rückfall, das Auto kommt voran, unter
+  und vor der Kamera fehlt nie ein Stück Fahrbahn; danach die Leckprüfung (dieselben Richtungen noch einmal: Objekte,
+  Knoten und Ressourcen wachsen nicht). Im Haken von `run_tests.sh` jede achte Richtung, mit `-- --full` alle (rund
+  20 min, eigener Schritt vor einem Testbuild).
 - `tools/screenshot.sh <präfix> [args]` – rendert unter Xvfb (Software-OpenGL) und speichert PNGs;
   `SCREEN=1280x800` rendert auf einem 1280×800-Bildschirm (Steam Deck, Screenshots samt Balken; im Modus „Modern“
   füllt das Bild den Bildschirm). Aufnahmen der Rennszene mit `--graphics=arcade|modern`.
