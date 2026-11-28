@@ -32,10 +32,12 @@ func _initialize() -> void:
 
 
 ## PERF (wave 8): the longest frames ([frame ms, process ms, physics ms, km], at most 5, the longest first, the first
-## one the scene's frame_ms_max) and the streamer's parts are in every scene's result.
+## one the scene's frame_ms_max), the streamer's parts and the mean time of the renderer's parts are in every scene's
+## result.
 func _diagnosis_ok(d: Dictionary) -> bool:
 	var lf: Variant = d.get("long_frames")
-	if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 5 or not (d.get("streamer_ms_max_by") is Dictionary):
+	if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 5 or not (d.get("streamer_ms_max_by") is Dictionary) \
+			or not (d.get("hooks_ms_avg") is Dictionary) or (d.get("hooks_ms_avg") as Dictionary).is_empty():
 		return false
 	var prev := INF
 	for e: Variant in lf:

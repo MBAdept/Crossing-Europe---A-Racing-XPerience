@@ -432,6 +432,8 @@ func _scene_result(sc: Dictionary, measured_s: float) -> Dictionary:
 		# FIX1 (QA QB-10): the longest render() of the scene and which part of the renderer carried each longest time
 		"script_ms_max": snappedf(float(p1.get("render_ms_max", 0.0)), 0.01),
 		"hooks_ms_max": p1.get("hooks_ms_max", {}),
+		# PERF (wave 8): the mean time of each part of the renderer over the measured window – where script_ms goes
+		"hooks_ms_avg": window_parts(_perf0, p1),
 		# FIX-RINT (QA-RINT-SYSTEM B-01/B-03): the budgets of §4.10 (chunk commit per frame) and A-18 (collect() per
 		# builder) measured where they count – on the player's machine, not on the shared VM
 		"chunk_commit_ms_max": snappedf(float(p1.get("chunk_commit_ms_max", 0.0)), 0.01),
@@ -444,6 +446,18 @@ func _scene_result(sc: Dictionary, measured_s: float) -> Dictionary:
 		"long_frames": long_frames_sorted(_long_frames),
 		"streamer_ms_max_by": (p1.get("streamer", {}) as Dictionary).get("update_ms_max", {}),
 	}
+
+
+## hooks_ms_avg of perf_stats() over the measured window only (as window_average(): the renderer averages its parts
+## over the same frames as render_ms_avg).
+static func window_parts(before: Dictionary, after: Dictionary) -> Dictionary:
+	var out := {}
+	var a0: Dictionary = before.get("hooks_ms_avg", {}) if before.get("hooks_ms_avg") is Dictionary else {}
+	var a1: Dictionary = after.get("hooks_ms_avg", {}) if after.get("hooks_ms_avg") is Dictionary else {}
+	for k: Variant in a1:
+		out[str(k)] = snappedf(window_average({"a": a0.get(k, 0.0), "frames": before.get("frames", 0)},
+			{"a": a1[k], "frames": after.get("frames", 0)}, "a", "frames"), 0.001)
+	return out
 
 
 ## The kept long frames, the longest first.

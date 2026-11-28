@@ -219,7 +219,8 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
 
   Zusätzliche Felder: je Szene `name`, `frames`, `seconds`, `frame_ms_median`, `frame_ms_max`, `draw_calls_shadow`,
   `primitives_shadow`, `frame_draw_calls` / `frame_primitives` (ganzes Bild samt HUD), `sim_ms`, `prepare_s`,
-  `video_mem_mb` (davon `texture_mem_mb` Texturen und `buffer_mem_mb` Puffer, seit Welle 8), zur Ursache von Stößen `script_ms_max`, `hooks_ms_max` (längste Zeit je Teil des Renderers),
+  `video_mem_mb` (davon `texture_mem_mb` Texturen und `buffer_mem_mb` Puffer, seit Welle 8), zur Ursache von Stößen `script_ms_max`, `hooks_ms_max` (längste Zeit je Teil des Renderers; seit Welle 8 auch `hooks_ms_avg`, das Mittel je
+  Teil im Messfenster – wohin `script_ms` geht),
   `chunk_commit_ms_max`, `collect_ms_max_by` / `commit_ms_max_by` (je Builder), `spikes` (Teile eines Bildes über
   8 ms mit km), seit Welle 8 `long_frames` (die fünf längsten Bilder als `[Bild-ms, Skript-ms, Physik-ms, km]`,
   Skript und Physik aus Godots Zeitmessung des Bildes davor – was davon fehlt, lag beim Zeichnen, im Treiber oder in
