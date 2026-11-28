@@ -208,6 +208,36 @@ func test_bench_suggestion() -> void:
 	assert_eq(str(s["suggested_preset"]), "medium", "nichts gemessen: die Voreinstellung bleibt")
 
 
+## UI2 (D34 c): the stage result offers „Qualität senken“ after the watchdog stepped the preset down, „Zu Arcade
+## wechseln“ when even the lowest preset was too slow – only after a Modern stage the player chose Modern for.
+func test_stage_result_watchdog_offers() -> void:
+	var res := {"gfx": "modern", "gfx_lowered": "medium", "gfx_watchdog": "slow"}
+	assert_eq(ResultScreen.watchdog_offer(res, "high", "modern"), "lower", "Hoch -> Mittel gesenkt: Qualität senken")
+	assert_eq(ResultScreen.watchdog_offer(res, "medium", "modern"), "", "schon „Mittel“ gespeichert: nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, "custom", "modern"), "lower", "Eigene -> gesenkt: anbieten")
+	assert_eq(ResultScreen.watchdog_offer(res, "high", "arcade"), "", "Modern nur per Kommandozeile: nichts")
+	assert_eq(ResultScreen.watchdog_offer(res, "high", ""), "", "keine Wahl gespeichert: nichts")
+	var arcade := res.duplicate()
+	arcade["gfx"] = "arcade"
+	assert_eq(ResultScreen.watchdog_offer(arcade, "high", "modern"), "", "Arcade hat gezeichnet: nichts")
+	var aborted := res.duplicate()
+	aborted["aborted"] = true
+	assert_eq(ResultScreen.watchdog_offer(aborted, "high", "modern"), "", "abgebrochen: nichts")
+	var odd := res.duplicate()
+	odd["gfx_lowered"] = "ultra"
+	assert_eq(ResultScreen.watchdog_offer(odd, "high", "modern"), "", "unbekannte Stufe: nichts")
+	var slow := {"gfx": "modern", "gfx_watchdog": "too_slow"}
+	assert_eq(ResultScreen.watchdog_offer(slow, "low", "modern"), "arcade", "auf „Niedrig“ zu langsam: Zu Arcade wechseln")
+	assert_eq(ResultScreen.watchdog_offer({"gfx": "modern", "gfx_watchdog": "ok"}, "high", "modern"), "", "schnell genug: nichts")
+	assert_eq(ResultScreen.watchdog_offer({}, "high", "modern"), "", "altes Ergebnis ohne Felder: nichts")
+	for kind in ["lower", "arcade"]:
+		for done in [false, true]:
+			var s := ResultScreen.offer_text(kind, "medium", done)
+			assert_true(s != "" and not s.contains("%"), "Text %s/%s" % [kind, done])
+	assert_true(ResultScreen.offer_text("lower", "medium", false).contains("Mittel"), "nennt die Stufe")
+	assert_eq(ResultScreen.offer_text("", "medium", false), "", "kein Angebot: kein Text")
+
+
 ## The result page offers what the suggestion changes, nothing for a stub, an abort or the preset already in use.
 func test_benchmark_offers() -> void:
 	var stored := {"preset": "medium", "shadows": 2, "details": 1, "scale": 100, "aa": 1, "effects": 1}

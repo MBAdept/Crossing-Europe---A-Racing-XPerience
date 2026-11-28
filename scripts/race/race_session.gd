@@ -1356,7 +1356,18 @@ func build_result() -> Dictionary:
 		r["gfx_fallback"] = gfx_fallback   # Modern was wanted, Arcade drew the stage: why
 	if gfx_lowered != "":
 		r["gfx_lowered"] = gfx_lowered     # the slowness watchdog stepped the quality preset down to this one
+	var verdict := watchdog_verdict()
+	if verdict == "slow" or verdict == "too_slow":
+		r["gfx_watchdog"] = verdict        # UI2: the result screen's offer („Qualität senken“ / „Zu Arcade wechseln“)
 	return r
+
+
+## Modern: the verdict of the renderer's slowness watchdog in the countdown – "" (not judged: Arcade, headless,
+## --gfx-sync, no countdown) | "ok" | "slow" (it stepped the preset down) | "too_slow" (already the lowest preset).
+func watchdog_verdict() -> String:
+	if gfx != Gfx.MODERN or renderer == null or not renderer.has_method(&"perf_stats"):
+		return ""
+	return str((renderer.call(&"perf_stats") as Dictionary).get("watchdog", ""))
 
 
 ## Simulation and render timing (for tests/race/run_stage.gd and --perf), plus drive_stats as "drive".

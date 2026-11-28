@@ -14,6 +14,11 @@ extends SceneTree
 ##                the name is unchanged
 ##   beenden      title: "Beenden" asks first (the game keeps running), B cancels; the title is not left on
 ##                "Beenden" afterwards (GameFlow.title_choice)
+##   angebot      result of a Modern stage the slowness watchdog stepped down (UI2, D34 c): during the name entry no
+##                offer; Start enters the name, then „Qualität senken“ stands left of „Weiter“ (which keeps the
+##                focus), ◀ + A stores the lowered preset and gives the focus back to „Weiter“; „Zu Arcade wechseln“
+##                after a stage too slow on the lowest preset (no name entry): ◀ + A stores "Arcade"; after an Arcade
+##                stage nothing (the sample boards of UiData, nothing written to a leaderboard)
 ##   absturz      title after a Modern run that did not end (crash-guard marker): the question comes once, B („Bei
 ##                Arcade bleiben“, the first time) keeps "Modern" as the choice and notes one strike; a new title of the
 ##                same run does not ask again (UI2: it asked „zum zweiten Mal“ and stored "Arcade" after one crash)
@@ -176,6 +181,7 @@ func _run() -> void:
 	await _check_typing()
 	await _check_osk()
 	await _check_quit()
+	await _check_offer()
 	await _check_crash_question()
 	await _check_race()
 	_settings.set("file_path", _old_settings_path)
@@ -314,6 +320,70 @@ func _check_quit() -> void:
 	var on_quit: bool = _focus() == again_buttons[again_buttons.size() - 1]
 	_check("beenden", asked and gone and choice == -1 and not on_quit,
 		"Abfrage vor dem Beenden (%s), B bricht ab (%s), gemerkte Wahl %d, neuer Titel auf „Beenden“ %s" % [asked, gone, choice, on_quit])
+
+
+func _check_offer() -> void:
+	var old_mode := str(_settings.get("graphics_mode"))
+	var old_preset := str(_settings.get("gfx_preset"))
+	var old_custom: Dictionary = (_settings.get("gfx_custom") as Dictionary).duplicate()
+	var old_flow_mode := str(_gf.get("mode"))
+	UiData.sample = true                             # in-memory boards: the name entry writes no leaderboard
+	_gf.set("mode", "single")
+	_settings.set("graphics_mode", "modern")
+	_settings.call("choose_preset", "high")
+	var base := {"board_key": "stage:kiel_hamburg:fwd", "stage_name": "Kiel – Hamburg", "time_s": 30.0, "avg_speed_kmh": 200.0,
+		"vehicle": "limousine", "weather": "normal", "start_hour": 8.0, "gfx": "modern"}
+	# 1. lowered by the watchdog, a top-10 time: the offer comes after the name
+	var res := base.duplicate()
+	res["gfx_lowered"] = "medium"
+	res["gfx_watchdog"] = "slow"
+	var scr: Node = await _go("result", {"result": res})
+	var during_entry: bool = scr.get("_offer") != null
+	await _tap(JOY_BUTTON_START)                     # "Anke" is in the field: Start enters it
+	await _frames(6)
+	var offer: Button = scr.get("_offer")
+	var nxt: Button = scr.get("_next")
+	var shown := offer != null and offer.is_visible_in_tree() and nxt.is_visible_in_tree()
+	var weiter_first := _focus() == nxt
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var on_offer := offer != null and _focus() == offer
+	await _tap(JOY_BUTTON_A)
+	await _frames(4)
+	var preset := str((_settings.call("stored_quality") as Dictionary).get("preset", ""))
+	var saved := str(JsonFile.load_dict(SETTINGS_TEST).get("gfx_preset", ""))
+	var note: Label = scr.get("_offer_note")
+	var after_ok := offer != null and not offer.visible and _focus() == nxt and note != null and note.text.contains("nächsten Etappe")
+	# 2. too slow on the lowest preset, a time outside the top 10 (no name entry): „Zu Arcade wechseln“
+	_settings.call("choose_preset", "low")
+	var slow := base.duplicate()
+	slow["board_key"] = ""
+	slow["gfx_watchdog"] = "too_slow"
+	scr = await _go("result", {"result": slow})
+	var offer2: Button = scr.get("_offer")
+	var label2 := offer2.text if offer2 != null else ""
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	var on_offer2 := offer2 != null and _focus() == offer2
+	await _tap(JOY_BUTTON_A)
+	await _frames(4)
+	var mode := str(_settings.get("graphics_mode"))
+	var saved_mode := str(JsonFile.load_dict(SETTINGS_TEST).get("graphics_mode", ""))
+	# 3. an Arcade stage: nothing
+	var plain := base.duplicate()
+	plain["board_key"] = ""
+	plain["gfx"] = "arcade"
+	plain["gfx_watchdog"] = "too_slow"
+	_settings.set("graphics_mode", "modern")
+	scr = await _go("result", {"result": plain})
+	var nothing: bool = scr.get("_offer") == null
+	_check("angebot", not during_entry and shown and weiter_first and on_offer and preset == "medium" and saved == "medium"
+		and after_ok and label2 == "Zu Arcade wechseln" and on_offer2 and mode == "arcade" and saved_mode == "arcade" and nothing,
+		"bei der Namenseingabe %s; danach sichtbar %s, Fokus „Weiter“ %s, ◀ aufs Angebot %s, A: Voreinstellung '%s' gespeichert '%s', danach %s; zu langsam: '%s', ◀ %s, A: Modus '%s' gespeichert '%s'; Arcade-Etappe ohne Angebot %s" % [
+			during_entry, shown, weiter_first, on_offer, preset, saved, after_ok, label2, on_offer2, mode, saved_mode, nothing])
+	UiData.sample = false
+	_gf.set("mode", old_flow_mode)
+	_settings.set("gfx_custom", old_custom)
+	_settings.set("gfx_preset", old_preset)
+	_settings.set("graphics_mode", old_mode)
 
 
 func _check_crash_question() -> void:
