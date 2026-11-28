@@ -24,37 +24,30 @@ func test_speed_amount() -> void:
 
 
 func test_drops_come_from_view_time_alone() -> void:
-	var a: Array[Vector4] = []
-	a.resize(Post.MAX_DROPS)
-	var b: Array[Vector4] = []
-	b.resize(Post.MAX_DROPS)
 	var size := Vector2(1280.0, 720.0)
-	var na := Post.drops(12.34, 1.0, 0.0, 0.55, size, 7.0, 19.0, a)
-	var nb := Post.drops(12.34, 1.0, 0.0, 0.55, size, 7.0, 19.0, b)
-	assert_eq(na, nb, "gleiche Zeit, gleiche Zahl")
+	var a := Post.drops(12.34, 1.0, 0.0, 0.55, size, 7.0, 19.0)
+	var b := Post.drops(12.34, 1.0, 0.0, 0.55, size, 7.0, 19.0)
 	assert_eq(a, b, "gleiche Zeit, gleiche Tropfen")
-	assert_true(na > 0, "bei vollem Regen sind Tropfen da (%d)" % na)
-	for i in na:
-		assert_true(a[i].w > 0.0 and a[i].w <= 0.55 + 1.0e-6, "Deckung höchstens drop_strength (%.3f)" % a[i].w)
-		assert_true(a[i].z >= 7.0 - 1.0e-4 and a[i].z <= 19.0 + 1.0e-4, "Halbmesser 7 … 19 px bei 720 Zeilen (%.2f)" % a[i].z)
-		assert_true(a[i].x >= 0.0 and a[i].x <= size.x and a[i].y >= 0.0 and a[i].y <= size.y, "im Bild")
-	var later: Array[Vector4] = []
-	later.resize(Post.MAX_DROPS)
-	Post.drops(19.0, 1.0, 0.0, 0.55, size, 7.0, 19.0, later)
+	assert_true(a.size() > 0 and a.size() <= Post.MAX_DROPS, "bei vollem Regen sind Tropfen da (%d)" % a.size())
+	for d: Vector4 in a:
+		assert_true(d.w > 0.0 and d.w <= 0.55 + 1.0e-6, "Deckung höchstens drop_strength (%.3f)" % d.w)
+		assert_true(d.z >= 7.0 - 1.0e-4 and d.z <= 19.0 + 1.0e-4, "Halbmesser 7 … 19 px bei 720 Zeilen (%.2f)" % d.z)
+		assert_true(d.x >= 0.0 and d.x <= size.x and d.y >= 0.0 and d.y <= size.y, "im Bild")
+	var later := Post.drops(19.0, 1.0, 0.0, 0.55, size, 7.0, 19.0)
 	assert_true(a != later, "die Tropfen wechseln mit der Zeit")
+	# the cache changes nothing: back to the earlier time, the same drops
+	assert_eq(Post.drops(12.34, 1.0, 0.0, 0.55, size, 7.0, 19.0), a, "zurück zur selben Zeit, dieselben Tropfen")
 
 
 func test_more_rain_more_drops() -> void:
-	var buf: Array[Vector4] = []
-	buf.resize(Post.MAX_DROPS)
 	var light := 0
 	var heavy := 0
 	for k in 40:
 		var t := 0.37 * float(k)
-		light += Post.drops(t, 0.25, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0, buf)
-		heavy += Post.drops(t, 1.0, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0, buf)
+		light += Post.drops(t, 0.25, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0).size()
+		heavy += Post.drops(t, 1.0, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0).size()
 	assert_true(heavy > light * 2, "starker Regen mehr Tropfen als leichter (%d gegen %d)" % [heavy, light])
-	assert_eq(Post.drops(3.0, 0.0, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0, buf), 0, "trocken keine Tropfen")
+	assert_eq(Post.drops(3.0, 0.0, 0.0, 0.55, Vector2(1280.0, 720.0), 7.0, 19.0).size(), 0, "trocken keine Tropfen")
 
 
 func test_only_at_full_effects_and_not_in_a_tunnel() -> void:

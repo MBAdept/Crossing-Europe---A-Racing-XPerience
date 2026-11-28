@@ -24,7 +24,7 @@ var _drops_level := false
 var _speed_level := false
 var _cfg := {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0,
 	"speed_full_kmh": 240.0, "blur_max": 0.25}
-var _buf: Array[Vector4] = []
+var _buf := PackedVector4Array()          ## MAX_DROPS entries for the shader (the rest zero)
 var _shown_drops := 0
 var _speed01 := 0.0
 var _warm := 0
@@ -41,7 +41,6 @@ func _init() -> void:
 	rect.visible = false
 	add_child(rect)
 	_buf.resize(MAX_DROPS)
-	_buf.fill(Vector4.ZERO)
 
 
 func setup(renderer: Node) -> void:
@@ -98,8 +97,10 @@ func update(view: Dictionary, _dt: float) -> void:
 	if _drops_level and wet > 0.0 and tunnel01 < 0.999:
 		var strength := float(_cfg["drop_strength"]) * (1.0 - tunnel01)
 		var px: Array = _cfg["drop_px"]
-		_shown_drops = drops(t, wet, _speed01, strength, _size if _size.x > 0.0 else Vector2(1280.0, 720.0),
-			float(px[0]), float(px[1]), _buf)
+		_buf = drops(t, wet, _speed01, strength, _size if _size.x > 0.0 else Vector2(1280.0, 720.0),
+			float(px[0]), float(px[1]))
+		_shown_drops = _buf.size()
+		_buf.resize(MAX_DROPS)
 	var warm := _warm > 0
 	if warm:
 		_warm -= 1
@@ -129,31 +130,45 @@ static func hash3(a: int, b: int, c: int) -> float:
 	return float(h & 0xffffff) / float(0x1000000)
 
 
-## The drops at view time `t` (pure): writes up to MAX_DROPS Vector4 (centre x, y in pixels of `size`, radius in
-## pixels, strength) to `out` and returns how many are in use. `wet` 0 … 1 decides how many places are used, `speed01`
-## pushes each drop outwards over its life (the air stream), `strength` is the most a drop covers.
-static func drops(t: float, wet: float, speed01: float, strength: float, size: Vector2, r_min: float, r_max: float,
-		out: Array[Vector4]) -> int:
+## Rhythm of each place (period in seconds, phase 0 … 1) – fixed, computed once.
+static var _rhythm := PackedVector2Array()
+## The shape of the drop a place shows in its current cycle (x, y 0 … 1, radius 0 … 1) and that cycle: computed when
+## a new drop appears, not every frame (a cache only – the result is the same with or without it).
+static var _shape := PackedVector3Array()
+static var _shape_cycle := PackedInt32Array()
+
+
+## The drops at view time `t` (pure, apart from the cache above): the active drops as (centre x, y in pixels of `size`,
+## radius in pixels, strength). `wet` 0 … 1 decides how many places are used, `speed01` pushes each drop outwards over
+## its life (the air stream), `strength` is the most a drop covers.
+static func drops(t: float, wet: float, speed01: float, strength: float, size: Vector2, r_min: float, r_max: float) -> PackedVector4Array:
+	if _rhythm.is_empty():
+		_rhythm.resize(MAX_DROPS)
+		_shape.resize(MAX_DROPS)
+		_shape_cycle.resize(MAX_DROPS)
+		for i in MAX_DROPS:
+			_rhythm[i] = Vector2(2.6 + 2.2 * hash3(i, 0, 1), hash3(i, 0, 2))
+			_shape_cycle[i] = -2147483648
+	var out := PackedVector4Array()
 	var places := clampi(int(ceil(float(MAX_DROPS) * clampf(wet, 0.0, 1.0))), 0, MAX_DROPS)
 	var scale := size.y / 720.0
-	var n := 0
+	var centre := size * Vector2(0.5, 0.45)
 	for i in places:
-		var period := 2.6 + 2.2 * hash3(i, 0, 1)
-		var tt := t + hash3(i, 0, 2) * period
+		var period := _rhythm[i].x
+		var tt := t + _rhythm[i].y * period
 		var cycle := int(floor(tt / period))
 		var u := (tt - float(cycle) * period) / period
 		var life := smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.55, 1.0, u))
 		if life <= 0.0:
 			continue
-		var pos := Vector2(0.06 + 0.88 * hash3(i, cycle, 3), 0.05 + 0.62 * hash3(i, cycle, 4)) * size
-		var out_dir := (pos - size * Vector2(0.5, 0.45)).normalized()
-		pos += out_dir * u * speed01 * 60.0 * scale
-		var r := lerpf(r_min, r_max, hash3(i, cycle, 5)) * scale
-		out[n] = Vector4(pos.x, pos.y, r, strength * life)
-		n += 1
-	for j in range(n, MAX_DROPS):
-		out[j] = Vector4.ZERO
-	return n
+		if _shape_cycle[i] != cycle:
+			_shape_cycle[i] = cycle
+			_shape[i] = Vector3(0.06 + 0.88 * hash3(i, cycle, 3), 0.05 + 0.62 * hash3(i, cycle, 4), hash3(i, cycle, 5))
+		var sh := _shape[i]
+		var pos := Vector2(sh.x, sh.y) * size
+		pos += (pos - centre).normalized() * u * speed01 * 60.0 * scale
+		out.append(Vector4(pos.x, pos.y, lerpf(r_min, r_max, sh.z) * scale, strength * life))
+	return out
 
 
 func snapshot() -> Dictionary:
