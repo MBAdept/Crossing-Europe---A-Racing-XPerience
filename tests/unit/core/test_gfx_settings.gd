@@ -678,3 +678,21 @@ func test_crash_guard_question_once_per_run() -> void:
 	s.call("disarm_crash_guard")
 	s.free()
 	JsonFile.remove_all(FILE)
+
+
+## UI2 (review): a marker left while "Arcade" is stored (a forced Modern stage, a Leistungstest) goes at the start –
+## otherwise choosing Modern later would make that run Arcade and ask about an old crash. With "Modern" it stays.
+func test_stale_crash_marker_with_arcade_stored() -> void:
+	for mode in ["arcade", "modern"]:
+		var s := _settings({"settings_version": 3, "graphics_mode": mode})
+		s.call("arm_crash_guard")
+		s.call("note_crash_strike")
+		s.set("crash_guard", true)
+		s.call("settle_stale_crash_guard")
+		var gone: bool = mode == "arcade"
+		assert_eq(FileAccess.file_exists(MARKER), not gone, "%s: Marker %s" % [mode, "weg" if gone else "bleibt"])
+		assert_eq(bool(s.get("crash_guard")), not gone, "%s: Wächter" % mode)
+		assert_eq(FileAccess.file_exists(str(s.call("strikes_path"))), not gone, "%s: Fehlstarts" % mode)
+		s.call("disarm_crash_guard")
+		s.free()
+	JsonFile.remove_all(FILE)

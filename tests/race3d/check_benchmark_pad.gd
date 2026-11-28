@@ -2,11 +2,11 @@ extends SceneTree
 ## The Leistungstest driven with a gamepad from the options (UI2, contract §6 W7: end-to-end checks with pad events),
 ## headless through the generic hook of tools/run_tests.sh:
 ##   godot --headless --path . -s res://tests/race3d/check_benchmark_pad.gd
-## Events go through Input.parse_input_event like a real pad's. Scenes are short (--bench-seconds set here; the
-## screen starts the test exactly as for the player). Checks:
+## Events go through Input.parse_input_event like a real pad's. --bench-seconds is set here (30 s while B aborts, so
+## the test is certainly still running; then short); the screen starts the test exactly as for the player. Checks:
 ##   oeffnen     options, RB to GRAFIK, ▼ to „Leistungstest“, A: the start page, „Leistungstest starten“ focused
-##   abbruch     A starts the test (runner and overlay), B ends it: no runner, nothing written, the start page with
-##               „abgebrochen“, the focus on „Leistungstest starten“
+##   abbruch     A starts the test (runner and overlay; the HUD's messages below the pill), B ends it: no runner,
+##               nothing written, the start page with „abgebrochen“, the focus on „Leistungstest starten“
 ##   ergebnis    A again, Modern cannot start this time (--gfx-debug=fail – a fixed outcome; the offer of a measured
 ##               run depends on the machine's frame times, the full run is check_benchmark "lauf"): the result page
 ##               with „Zurück“ focused, ◀ reaches „Zu Arcade wechseln“, A stores "Arcade", the button is off and
@@ -103,7 +103,7 @@ func _run() -> void:
 	_settings.call("choose_preset", "medium")
 	(_gf.get("attract") as Node).set("enabled", false)
 	var cli: Dictionary = CliArgs.all()
-	cli["bench-seconds"] = "0.4"                     # short scenes; the screen starts the test as for the player
+	cli["bench-seconds"] = "30"                      # long scenes: B certainly arrives while the test runs
 	_remove(RESULT_FILE)
 	_gf.call("boot")
 	await _frames(10)
@@ -128,6 +128,9 @@ func _run() -> void:
 	while _runner() != null and str(_runner().get("phase")) == "0" and Time.get_ticks_msec() - t0 < 20000:
 		await process_frame                          # Phase.IDLE until it starts its first scene
 	await _frames(20)
+	var scene: Variant = _gf.get("current")
+	var hud: Variant = (scene as Node).get("hud") if scene is Node and is_instance_valid(scene) else null
+	var msg_top := float((hud as Node).get("messages_top")) if hud is Node else -1.0
 	await _tap(JOY_BUTTON_B)
 	t0 = Time.get_ticks_msec()
 	while _runner() != null and Time.get_ticks_msec() - t0 < 20000:
@@ -137,11 +140,12 @@ func _run() -> void:
 	var aborted_page: bool = page != null and str(_gf.call("current_screen_name")) == "benchmark" and (page.get("result") as Dictionary).get("aborted", false) == true
 	var start2: Variant = page.get("start_button") if page != null else null
 	_check("abbruch", running and _runner() == null and not FileAccess.file_exists(RESULT_FILE) and aborted_page
-		and start2 != null and _focus() == start2,
-		"lief %s, beendet %s, nichts geschrieben %s, Startseite „abgebrochen“ %s, Fokus „Leistungstest starten“ %s" % [
-			running, _runner() == null, not FileAccess.file_exists(RESULT_FILE), aborted_page, start2 != null and _focus() == start2])
+		and start2 != null and _focus() == start2 and msg_top >= 224.0,
+		"lief %s (HUD-Meldungen ab y %.0f, unter der Leiste), beendet %s, nichts geschrieben %s, Startseite „abgebrochen“ %s, Fokus „Leistungstest starten“ %s" % [
+			running, msg_top, _runner() == null, not FileAccess.file_exists(RESULT_FILE), aborted_page, start2 != null and _focus() == start2])
 
 	# Modern cannot start: the result page and its offer
+	cli["bench-seconds"] = "0.4"
 	cli["gfx-debug"] = "fail"
 	await _tap(JOY_BUTTON_A)
 	t0 = Time.get_ticks_msec()

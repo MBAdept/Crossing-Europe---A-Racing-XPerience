@@ -3,9 +3,14 @@ extends SceneTree
 ## (its own XDG_DATA_HOME), driven like a player with a gamepad. Not a check of its own – it lies in fixtures/, the
 ## generic hook of tools/run_tests.sh does not run it. Writes its findings as JSON to --report=<absolute path>:
 ##   --do=prep --mode=modern|arcade   stores the graphics mode as the player's choice (the next start needs no chooser)
+##   --do=stage -- --stage=<id> …     the game's own start of a stage (GameFlow.boot); every 0.1 s it writes the race
+##                                    session's state to the report – {"gfx", "fallback", "live", "t"} – the parent
+##                                    kills this process with SIGKILL and reads what the stage was doing
 ##   --do=title --answer=stay|modern  the title as the start finds it: the crash-guard question (if any), answered
 ##                                    with B („Bei Arcade bleiben“) or ◀ + A („Modern noch einmal versuchen“), then a
 ##                                    second title of the same run (as after a demo, the options or a race)
+## --limit=<s> (default 50): the process ends itself after that long – it runs in a session of its own
+## (OS.create_process), so the hook's timeout would not reach it.
 ## Never prints a line starting with "CHECK" (the parent's lines decide).
 ## (Autoloads are accessed untyped: -s scripts compile before they exist.)
 
@@ -14,19 +19,43 @@ var _settings: Node
 var _clock := 0.0
 var _wall0 := 0
 var _report := {}
+var _limit := 50.0
+var _stage_mode := false
+var _status_t := 0.0
 
 
 func _initialize() -> void:
 	_wall0 = Time.get_ticks_msec()
+	if _arg("limit") != "":
+		_limit = maxf(1.0, _arg("limit").to_float())
 	_run.call_deferred()
 
 
 func _process(delta: float) -> bool:
 	_clock += delta
-	if (Time.get_ticks_msec() - _wall0) / 1000.0 > 90.0:
+	if (Time.get_ticks_msec() - _wall0) / 1000.0 > _limit:
 		_report["error"] = "Zeitlimit des Helfers"
 		_finish()
+	elif _stage_mode and _clock - _status_t >= 0.1:
+		_status_t = _clock
+		_write_stage_status()
 	return false
+
+
+## --do=stage: what the race session does right now, written atomically (the parent may kill us at any moment).
+func _write_stage_status() -> void:
+	var scene: Variant = _gf.get("current") if _gf != null else null
+	var st := {"t": snappedf(_clock, 0.01), "gfx": "", "fallback": "", "live": false}
+	if scene is Node and is_instance_valid(scene) and (scene as Node).has_method(&"is_live"):
+		st["gfx"] = str((scene as Node).get("gfx"))
+		st["fallback"] = str((scene as Node).get("gfx_fallback"))
+		st["live"] = bool((scene as Node).call(&"is_live"))
+	var path := _arg("report")
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(st))
+		f.close()
+		DirAccess.rename_absolute(path + ".tmp", path)
 
 
 func _frames(n: int) -> void:
@@ -83,6 +112,13 @@ func _run() -> void:
 			_report["saved"] = bool(_settings.call("save_settings"))
 		"title":
 			await _title(_arg("answer"))
+		"stage":
+			_stage_mode = true
+			var am: Node = _gf.get("attract")
+			if am != null:
+				am.set("enabled", false)
+			_gf.call("boot")                         # --stage=<id> on the command line: the stage starts at once
+			return                                   # runs until the parent kills it (or --limit)
 		_:
 			_report["error"] = "unbekannte Aufgabe '%s'" % _arg("do")
 	_finish()

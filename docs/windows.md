@@ -95,14 +95,16 @@ sich jederzeit in Optionen → GRAFIK ändern.
   Ergebnisbildschirm stehen dann „Qualität senken“ bzw. „Zu Arcade wechseln“.
 - **Notschalter**, wenn Modern gar nicht startet: Verknüpfung auf `CrossingEurope.exe` anlegen (wie oben bei
   „Fehlerbehebung: Grafik“) und im Feld **Ziel** hinter `…\CrossingEurope.exe"` ein Leerzeichen und
-  `-- --graphics=arcade` anfügen. Dauerhaft ohne Verknüpfung: eine `game_config.json` neben die `.exe` legen (siehe
-  „Werte und Strecken anpassen“) mit dem Inhalt
+  `-- --graphics=arcade` anfügen. Dauerhaft ohne Verknüpfung: in der `game_config.json` neben der `.exe` (siehe
+  „Werte und Strecken anpassen“) den Eintrag `"graphics": {"force_mode": "arcade"}` ergänzen. Gibt es die Datei noch
+  nicht, ist das ihr ganzer Inhalt:
 
   ```json
   {"graphics": {"force_mode": "arcade"}}
   ```
 
-  Danach in den Optionen „Grafik: Arcade“ wählen und die Datei wieder löschen.
+  Eine vorhandene Datei mit eigenen Werten nicht ersetzen. Danach in den Optionen „Grafik: Arcade“ wählen und den
+  Eintrag wieder entfernen (bzw. die Datei löschen, wenn sie nur ihn enthielt).
 - **Prüfen** (Vertrag §7): normal starten und einmal mit `--rendering-driver opengl3_angle`; jeweils Titel,
   Fahrzeugwahl, eine Tagesetappe und eine Nachtetappe im Regen in Modern.
 

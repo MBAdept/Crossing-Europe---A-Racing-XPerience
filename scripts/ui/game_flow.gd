@@ -680,8 +680,10 @@ func _debug_screen(screen_name: String) -> void:
 				# v0.8.0: the stage was meant for Modern and ran in Arcade (the note under the result)
 				res["gfx"] = Gfx.ARCADE
 				res["gfx_fallback"] = CliArgs.get_string("sample-gfx-fallback", "selftest:shader")
-			if CliArgs.has("sample-gfx-lowered") or CliArgs.has("sample-gfx-too-slow"):
-				# UI2: a Modern stage the slowness watchdog found slow (the offer under the result; sample mode saves nothing)
+			elif CliArgs.has("sample-gfx-lowered") or CliArgs.has("sample-gfx-too-slow"):
+				# UI2: a Modern stage the slowness watchdog found slow (the offer under the result; sample mode saves
+				# nothing). No leaderboard entry (the sample boards would take any time): the offer shows at once
+				res["board_key"] = ""
 				res["gfx"] = Gfx.MODERN
 				res["gfx_watchdog"] = "too_slow" if CliArgs.has("sample-gfx-too-slow") else "slow"
 				if CliArgs.has("sample-gfx-lowered"):

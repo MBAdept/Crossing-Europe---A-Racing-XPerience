@@ -376,6 +376,11 @@ func _check_graphics_choice() -> void:
 
 
 func _check_offer() -> void:
+	# a mode forced from the command line (the gate passes --graphics=arcade) offers no „Zu Arcade wechseln“: this check
+	# runs as a start without it
+	var cli: Dictionary = CliArgs.all()
+	var cli_graphics: Variant = cli.get("graphics", null)
+	cli.erase("graphics")
 	var old_mode := str(_settings.get("graphics_mode"))
 	var old_preset := str(_settings.get("gfx_preset"))
 	var old_custom: Dictionary = (_settings.get("gfx_custom") as Dictionary).duplicate()
@@ -437,6 +442,8 @@ func _check_offer() -> void:
 	_settings.set("gfx_custom", old_custom)
 	_settings.set("gfx_preset", old_preset)
 	_settings.set("graphics_mode", old_mode)
+	if cli_graphics != null:
+		cli["graphics"] = cli_graphics
 
 
 func _check_crash_question() -> void:

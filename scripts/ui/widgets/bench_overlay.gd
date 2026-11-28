@@ -12,6 +12,9 @@ const LAYER := 60
 ## 24 high – it ends at y 166), 10 px apart; the HUD lays out from the top in every window size (UI2: the route bar
 ## it was placed under is gone since v0.8.0, the badge overlapped it by 4 px).
 const PILL_Y := 176.0
+## Top of the HUD's message stack while the test runs: below the pill (38 high), 10 px apart (UI2 review: the stack
+## began at y 172, under the pill).
+const MESSAGES_TOP := PILL_Y + 48.0
 
 var runner: Node = null              ## ModernBenchmark: scene_index, scene_count, scene_name, phase (duck-typed)
 var progress := 0.0                  ## 0..1 of the whole test (signal progress of the runner)
@@ -34,6 +37,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# each scene of the test is a race scene of its own: its HUD's messages go below the pill
+	var scene: Variant = GameFlow.current
+	if scene is Node and is_instance_valid(scene):
+		var hud: Variant = (scene as Node).get("hud")
+		if hud is Node and is_instance_valid(hud):
+			(hud as Node).set("messages_top", MESSAGES_TOP)
 	queue_redraw()
 
 

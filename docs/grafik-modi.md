@@ -103,9 +103,12 @@ Startet „Modern“ auf einem Rechner gar nicht oder bleibt hängen, bevor die 
 - **Windows**: Verknüpfung auf `CrossingEurope.exe`, im Feld „Ziel“ hinten anhängen: `-- --graphics=arcade`
 - **Linux**: `./CrossingEurope.x86_64 -- --graphics=arcade`
 
-Dauerhaft ohne Startoption: eine Datei `game_config.json` neben der ausführbaren Datei (oder im Datenordner, siehe
-[windows.md](windows.md)) mit `{"graphics": {"force_mode": "arcade"}}`. In den Optionen lässt sich danach „Grafik:
-Arcade“ wählen und der Schalter wieder entfernen.
+Dauerhaft ohne Startoption: in der `game_config.json` neben der ausführbaren Datei (oder im Datenordner, siehe
+[windows.md](windows.md)) den Eintrag `"graphics": {"force_mode": "arcade"}` ergänzen – gibt es die Datei noch nicht,
+ist das ihr ganzer Inhalt: `{"graphics": {"force_mode": "arcade"}}`. Eine vorhandene Datei mit eigenen Werten nicht
+ersetzen. In den Optionen lässt sich danach „Grafik: Arcade“ wählen und der Eintrag wieder entfernen. Mit „Arcade“
+gespeichert räumt der Start einen liegen gebliebenen Absturz-Marker still weg (`Settings.settle_stale_crash_guard`):
+wer später wieder „Modern“ wählt, wird nicht nach einem alten Absturz gefragt.
 
 ## Ergebnisse und Bestenlisten
 
@@ -123,8 +126,11 @@ lief zu langsam. Die Grafik wurde für diese Etappe auf „Mittel“ gesenkt.“
 Voreinstellung zu langsam (neues verstecktes Ergebnisfeld `gfx_watchdog` = `"too_slow"`), heißt der Knopf **„Zu
 Arcade wechseln“**. Beides gilt ab der nächsten Etappe (D33); danach sagt die Zeile, was ab dann gilt. „Weiter“
 behält den Fokus, ◀ erreicht das Angebot; bei einer Platzierung erscheint es erst nach der Namenseingabe. Kein
-Angebot nach einer Arcade-Etappe, einem Abbruch, einer per Kommandozeile erzwungenen Modern-Etappe oder wenn die
-Voreinstellung schon so niedrig ist (`ResultScreen.watchdog_offer`). Die HUD-Meldung sagt ausführlicher als der
+Angebot nach einer Arcade-Etappe, einem Abbruch oder ohne gespeicherte Wahl „Modern“; „Qualität senken“ nur, wenn
+die gesenkte Stufe in keinem Wert höher und in einem niedriger ist als die gespeicherte Qualität („Eigene“ mit 50 %
+Auflösung würde „Niedrig“ mit 75 % sonst anheben) und die Etappe nicht mit `--gfx-preset=`/`--gfx=` lief; „Zu
+Arcade wechseln“ nicht, wenn der Modus per Kommandozeile oder `graphics.force_mode` erzwungen ist
+(`ResultScreen.watchdog_offer`). Die HUD-Meldung sagt ausführlicher als der
 Vertragstext §4.8 („Grafikqualität gesenkt: %s“), was geschieht: „Das Bild läuft zu langsam – die Grafikqualität ist
 für diese Etappe auf „%s“ gesenkt.“ (A-38).
 
@@ -187,8 +193,9 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   geladen), der die Rennszene über `start_attract_stage()` zeigt (`setup.gfx = "modern"`, nichts wird gespeichert).
   Je Szene: Vorbereitung hinter dem Ladebild (nicht gemessen), 1 s Einschwingen, dann das Messfenster. Über dem
   Rennbild steht eine Leiste unter der Restdistanz des HUD und einem Strafabzeichen („LEISTUNGSTEST · Szene 2 von 3
-  · Stadt bei Nacht im Regen · B Abbrechen“, `BenchOverlay.PILL_Y`), am unteren Rand füllt sich eine Linie. B / Esc
-  bricht ab, ein verlorener Fensterfokus auch.
+  · Stadt bei Nacht im Regen · B Abbrechen“, `BenchOverlay.PILL_Y`), am unteren Rand füllt sich eine Linie; die
+  Meldungen des HUD rücken solange unter die Leiste (`Hud.messages_top`). B / Esc bricht ab, ein verlorener
+  Fensterfokus auch.
 - **Messwerte je Szene**: Bilder pro Sekunde im Mittel und „1 % niedrig“, Bildzeit (95. und 99. Perzentil),
   GDScript-Zeit des Renderers (`script_ms`), Draw Calls und Dreiecke samt Schattendurchgängen (aus `perf_stats()` des
   Renderers, viermal je Sekunde abgetastet). Die langsamste Szene entscheidet über den Vorschlag
@@ -252,7 +259,7 @@ tools/gfx_previews.sh --only=modern --gfx-preset=high --km=2.0  # nur Modern
 | `--screen=title --sample-crash-guard` | Titel mit der Absturz-Frage |
 | `--screen=vehicle --sample-vehicle=<id>` (`--showroom-force[=ids]`, `--showroom-still`) | Fahrzeugwahl, Showroom |
 | `--screen=result --sample-gfx-fallback[=<grund>]` | Etappenergebnis mit dem Hinweis nach einem Rückfall |
-| `--screen=result --sample-gfx-lowered[=<stufe>]`, `--sample-gfx-too-slow` | Etappenergebnis mit dem Angebot des Wächters |
+| `--screen=result --sample-gfx-lowered[=<stufe>]`, `--sample-gfx-too-slow` | Etappenergebnis mit dem Angebot des Wächters (ohne Bestenlisten-Eintrag, also ohne Namenseingabe; nicht zusammen mit `--sample-gfx-fallback`) |
 
 ## Prüfungen
 
@@ -266,6 +273,6 @@ tools/gfx_previews.sh --only=modern --gfx-preset=high --km=2.0  # nur Modern
 | `tests/race3d/check_attract_modern.gd` | Demo mit langsam vorbereitendem Renderer: schwarz, Uhr steht, demo_s ab `stage_live` | Haken |
 | `tests/race3d/render/check_showroom_render.gd` | Showroom auf echtem Renderer: physische Pixel bei Streckfaktor 1,0 und 1,5 (660 × 400, 990 × 600), durchsichtig, nicht angeschnitten, dreht | `tools/run_render_checks.sh modern showroom` (Xvfb) |
 | `tests/race/check_menu_pad.gd` | mit echten Pad-Ereignissen u. a.: „grafikwahl“ (Empfehlung fokussiert, B tut nichts, ◀▶, A speichert; nach Absturz Arcade empfohlen), „angebot“ (Angebote des Wächters nach der Namenseingabe, ◀ + A), „absturz“ (die Frage einmal je Lauf) | `run_tests.sh` (Schritt 3) |
-| `tests/race3d/check_crash_guard_kill.gd` | Absturzwächter mit wirklich abgeschossenem Spiel (eigener Datenordner, Modern-Etappe, SIGKILL): nach 2 s Modern keine Frage; beim Laden abgeschossen Frage einmal, B behält Modern; zweites Mal speichert Arcade; ◀ + A versucht Modern wieder (~25 s) | Haken |
+| `tests/race3d/check_crash_guard_kill.gd` | Absturzwächter mit wirklich abgeschossenem Spiel (eigener Datenordner, Modern-Etappe über `fixtures/crash_guard_child.gd`, SIGKILL; jedes Kind beendet sich nach 50 s selbst): nach 2 s Modern (live, kein Rückfall) keine Frage; beim Laden abgeschossen Frage einmal, B behält Modern; zweites Mal speichert Arcade; ◀ + A versucht Modern wieder (~25 s) | Haken |
 | `tests/race3d/check_benchmark_pad.gd` | Leistungstest per Pad aus den Optionen: öffnen, B bricht ab, Ergebnis mit Angebot, zurück mit Fokus auf „Leistungstest“ | Haken |
 | `tests/race/check_attract.gd`, `check_attract_scenes.gd` | wie bisher, jetzt in beiden Modi (`-- --graphics=arcade\|modern`); die Dauer der Demo zählt ab dem Start der Etappe, die Zeitgrenzen wachsen mit der längsten Bildzeit (lastfest, FIX1) | `run_tests.sh` in beiden Modi |

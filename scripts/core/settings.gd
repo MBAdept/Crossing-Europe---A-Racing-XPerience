@@ -111,6 +111,7 @@ func _ready() -> void:
 	fullscreen_chosen = false
 	crash_guard = FileAccess.file_exists(marker_path)
 	load_settings()
+	settle_stale_crash_guard()
 	if not CliArgs.has("no-settings-apply"):
 		apply()
 
@@ -402,6 +403,14 @@ func disarm_crash_guard(lift: bool = true) -> void:
 		var sp := strikes_path()
 		if FileAccess.file_exists(sp):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(sp))
+
+
+## UI2 (review): with "Arcade" stored, the marker of the last run (a Modern stage forced from the command line, a
+## Leistungstest) asks nothing (Gfx.resolve_mode) and nothing removed it – choosing Modern months later made that run
+## Arcade and asked about an old crash. Called at the start: such a marker goes, with its strikes.
+func settle_stale_crash_guard() -> void:
+	if crash_guard and graphics_mode == Gfx.ARCADE:
+		disarm_crash_guard()
 
 
 ## FIX1 (QA QS-04): how many starts in a row found the marker of an unfinished Modern run, this one included – without

@@ -115,9 +115,7 @@ func build() -> void:
 	else:
 		_show_board("", 0)
 		default_focus = _next
-	# sample pictures (--sample-gfx-lowered / --sample-gfx-too-slow) show the offer whatever this machine has stored
-	_offer_kind = watchdog_offer(result, "" if GameFlow.sample_mode else str(Settings.stored_quality().get("preset", "")),
-		Gfx.MODERN if GameFlow.sample_mode else str(Settings.graphics_mode))
+	_offer_kind = _watchdog_offer_here()
 	if _offer_kind != "" and _name_entry == null:
 		_show_offer()
 	# v0.8.0: the stage was meant for the mode "Modern" but ran in Arcade – say so (nothing changes otherwise)
@@ -150,18 +148,52 @@ static func fallback_note(res: Dictionary) -> String:
 
 ## UI2 (D34 c): what the slowness watchdog of a Modern stage offers on the result screen – "lower" („Qualität
 ## senken“: the preset it stepped down to, gfx_lowered, for the next stages too), "arcade" („Zu Arcade wechseln“: even
-## the lowest preset was too slow, gfx_watchdog "too_slow") or "" (nothing). `stored_preset` = the player's preset
-## (Settings.stored_quality()), `chosen_mode` = the player's graphics choice: nothing to offer when it is not Modern
-## (a stage forced to Modern by --graphics=) or the preset is already the lower one. Pure.
-static func watchdog_offer(res: Dictionary, stored_preset: String, chosen_mode: String) -> String:
+## the lowest preset was too slow, gfx_watchdog "too_slow") or "" (nothing). Pure:
+##   stored_q      the player's quality (Settings.stored_quality(): "preset" and the five values)
+##   lowered_q     the values of the preset gfx_lowered (Gfx.quality(gfx_lowered, …))
+##   chosen_mode   the player's graphics choice – nothing when it is not Modern
+##   mode_forced   the mode came from the command line or graphics.force_mode – no „Zu Arcade wechseln“ (the next
+##                 start is Modern again whatever is stored)
+##   quality_forced  the stage ran with --gfx-preset= / --gfx= – no „Qualität senken“ (it stepped down from values the
+##                 player has not stored)
+## „Qualität senken“ only when the lowered preset is lower than the stored quality in no value higher and in one
+## lower: "custom" with a resolution of 50 % stepped down to „Niedrig“ (75 %) would otherwise raise it.
+static func watchdog_offer(res: Dictionary, stored_q: Dictionary, lowered_q: Dictionary, chosen_mode: String,
+		mode_forced: bool = false, quality_forced: bool = false) -> String:
 	if str(res.get("gfx", "")) != Gfx.MODERN or chosen_mode != Gfx.MODERN or bool(res.get("aborted", false)):
 		return ""
 	if str(res.get("gfx_watchdog", "")) == "too_slow":
-		return "arcade"
+		return "" if mode_forced else "arcade"
 	var lowered := str(res.get("gfx_lowered", ""))
-	if lowered != "" and lowered != stored_preset and Gfx.PRESET_ORDER.has(lowered):
-		return "lower"
-	return ""
+	if lowered == "" or not Gfx.PRESET_ORDER.has(lowered) or quality_forced or lowered == str(stored_q.get("preset", "")):
+		return ""
+	var any_lower := false
+	for k: String in Gfx.QUALITY_KEYS:
+		if not lowered_q.has(k) or not stored_q.has(k):
+			return ""
+		if int(lowered_q[k]) > int(stored_q[k]):
+			return ""
+		any_lower = any_lower or int(lowered_q[k]) < int(stored_q[k])
+	return "lower" if any_lower else ""
+
+
+## watchdog_offer() with this run's settings. Sample screens (--sample-gfx-lowered / --sample-gfx-too-slow) show the
+## offer whatever this machine has stored.
+func _watchdog_offer_here() -> String:
+	var lowered := str(result.get("gfx_lowered", ""))
+	var lowered_q: Dictionary = Gfx.quality(lowered, {}, _presets()) if lowered != "" else {}
+	if GameFlow.sample_mode:
+		return watchdog_offer(result, {"preset": "high", "shadows": 9, "details": 9, "scale": 999, "aa": 9, "effects": 9},
+			lowered_q, Gfx.MODERN)
+	var reason := str(Settings.effective_graphics().get("reason", ""))
+	var quality_forced := CliArgs.has("gfx-preset") or CliArgs.has("gfx")
+	return watchdog_offer(result, Settings.stored_quality(), lowered_q, str(Settings.graphics_mode),
+		reason == "cli" or reason == "config", quality_forced)
+
+
+func _presets() -> Dictionary:
+	var p: Variant = ConfigLoader.lookup(cfg(), "graphics.presets", {})
+	return p if p is Dictionary else {}
 
 
 ## The text next to the offer (`done` = taken: what happens from the next stage on).
