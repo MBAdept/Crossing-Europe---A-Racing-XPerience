@@ -2164,3 +2164,34 @@ KRITIK-R / AU-R2)**
   silent) and checks MSfx muted / MMusic playing in the demo.
 - Not done: race tracks 4–5 (contract: only if everything else is done; 6.5 MB of the music budget left, two tracks at
   q5 need about 7.4 MB). Wine smoke test with the engine thread stays with QA3.
+
+**A-38 UI2: Leistungstest, watchdog offers, crash guard, dialogs (lead, wave 7)**
+- The crash-guard question is asked once per run: `Settings.crash_guard_asked` (not saved) is set when the title's
+  question is answered, `TitleScreen.question_due(guard, reason, asked)` is the rule. Before, after „Bei Arcade
+  bleiben“ the first time the marker of the last run stayed in force for the run, every new title of the run (back
+  from the options, after a demo or a race) asked again – now „zum zweiten Mal“ – and stored "Arcade" after a single
+  crash.
+- Killed-process test of the crash guard: `tests/race3d/check_crash_guard_kill.gd` (generic hook, ~25 s) starts the
+  game as its own Godot processes in a user folder of its own (XDG_DATA_HOME), kills a Modern stage with SIGKILL and
+  drives the next start's title with gamepad events (`tests/race3d/fixtures/crash_guard_child.gd`): killed after 2 s
+  of Modern – no question; killed while loading – Arcade, the question once, B keeps "Modern" and notes one strike;
+  killed again – „zum zweiten Mal“, B stores "Arcade", marker and strikes gone; ◀ + A – Modern again in this run.
+- Watchdog offers on the stage result (D34 c): new hidden result field `gfx_watchdog` = the countdown's verdict
+  ("slow" | "too_slow", `RaceSession.watchdog_verdict()` from the renderer's `perf_stats()`), next to `gfx_lowered`.
+  `ResultScreen.watchdog_offer(result, stored_preset, chosen_mode)`: "lower" – „Qualität senken“ stores the preset the
+  watchdog stepped down to; "arcade" – „Zu Arcade wechseln“ when even the lowest preset was too slow; nothing after an
+  Arcade stage, an abort, a Modern stage forced from the command line, or a preset already that low. The button stands
+  left of „Weiter“ (which keeps the focus, ◀ reaches it) and shows once the leaderboard does (after the name entry);
+  both apply from the next stage (D33). Attract demos and the Leistungstest never show this screen. Sample screens:
+  `--screen=result --sample-gfx-lowered[=<preset>]`, `--sample-gfx-too-slow`.
+- §4.8 HUD text of the watchdog: the game keeps „Das Bild läuft zu langsam – die Grafikqualität ist für diese Etappe
+  auf „%s“ gesenkt.“ (it says for how long) instead of „Grafikqualität gesenkt: %s“.
+- Leistungstest: the result page's stub branch („Vorabversion … Gerüst“) and the sample "stub" are gone (the shipped
+  renderer never reports one; the file field `renderer_stub` stays, always false); the sample result shows the Deck
+  preset of A-30; `BenchOverlay.PILL_Y` 176 – under the distance tab and the penalty badge (since A-32 there is no
+  route bar, and the badge ended 4 px inside the pill).
+- End-to-end checks with pad events: `check_menu_pad.gd` „grafikwahl“ (GRAFIK WÄHLEN), „angebot“ (the offers),
+  „absturz“ (the question once per run – it runs without the `--graphics=arcade` the gate passes, which would make
+  the mode "cli"); `tests/race3d/check_benchmark_pad.gd` (options → Leistungstest → B aborts → result → offer → back).
+- Docs: `docs/grafik-modi.md` (rescue switch, offers, checks), `docs/steam-deck.md` (Modern on the Deck, the
+  §7 checklist), `docs/windows.md` (Modern, rescue switch, files).
