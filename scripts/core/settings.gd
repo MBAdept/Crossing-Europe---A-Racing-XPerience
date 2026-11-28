@@ -91,6 +91,10 @@ var race_music_chosen := false
 ## Modern crashed or hung. The run is Arcade then (effective_graphics() reason "crash_guard") until the player
 ## answers the question on the title or a Modern scene has run (disarm_crash_guard()).
 var crash_guard := false
+## UI2: the title has asked the crash-guard question in this run (not saved). Without it the question came back with
+## every new title of the same run (back from the options, after a demo or a race) – and then counted a second strike
+## (crash_strikes() = the stored one + this run's marker) and stored "Arcade" after a single crash.
+var crash_guard_asked := false
 var marker_path := Gfx.BOOT_MARKER   ## file of the crash guard (tests use their own)
 var player_name := ""
 var language := "de"

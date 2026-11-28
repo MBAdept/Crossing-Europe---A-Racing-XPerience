@@ -90,7 +90,14 @@ func build() -> void:
 ## The crash-guard question is due: Modern did not end properly at the last start, and that is why this start
 ## runs in Arcade (a stored "Arcade", a forced mode or a first start without a choice ask nothing here).
 static func crash_guard_due() -> bool:
-	return bool(Settings.crash_guard) and str(Settings.effective_graphics().get("reason", "")) == "crash_guard"
+	return question_due(bool(Settings.crash_guard), str(Settings.effective_graphics().get("reason", "")),
+		bool(Settings.crash_guard_asked))
+
+
+## The question is due for the marker of the last run (`guard`) when that is why this start runs in Arcade (`reason`),
+## and only once per run (`asked`: UI2 – it came back with every new title). Pure.
+static func question_due(guard: bool, reason: String, asked: bool) -> bool:
+	return guard and reason == "crash_guard" and not asked
 
 
 ## „Der Modus „Modern“ wurde beim letzten Start nicht richtig beendet.“ – „Bei Arcade bleiben“ is the safe answer
@@ -110,6 +117,7 @@ func _ask_crash_guard() -> void:
 
 func _on_crash_guard_answer(try_modern: bool) -> void:
 	if not GameFlow.sample_mode:
+		Settings.crash_guard_asked = true          # once per run: a new title of this run does not ask again
 		if try_modern:
 			Settings.disarm_crash_guard()          # the marker goes; the next stage runs in Modern
 		elif int(Settings.crash_strikes()) >= 2:

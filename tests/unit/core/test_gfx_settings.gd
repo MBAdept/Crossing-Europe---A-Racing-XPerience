@@ -652,3 +652,29 @@ func test_self_test_verdict() -> void:
 	assert_eq(str(GfxSelfTest.judge(_picture(Color(0.8, 0.8, 0.8), GfxSelfTest.QUAD_COLOR, Color(0.5, 0.5, 0.5)))["reason"]), "readback", "Hintergrund nicht schwarz")
 	assert_eq(str(GfxSelfTest.judge(null)["reason"]), "readback", "kein Bild")
 	assert_false(bool(GfxSelfTest.judge(Image.new())["ok"]), "leeres Bild")
+
+
+## UI2: the title asks once per run. After „Bei Arcade bleiben“ the first time the marker of the last run still makes
+## this run Arcade (crash_guard stays) – a new title of the same run must not ask again, or it would count a second
+## strike and store "Arcade" after a single crash.
+func test_crash_guard_question_once_per_run() -> void:
+	const Title := preload("res://scripts/ui/screens/title_screen.gd")
+	assert_true(Title.question_due(true, "crash_guard", false), "Marker des letzten Laufs: Frage fällig")
+	assert_false(Title.question_due(true, "crash_guard", true), "in diesem Lauf schon gefragt: nicht wieder")
+	assert_false(Title.question_due(true, "", false), "Arcade gewählt oder erzwungen: keine Frage")
+	assert_false(Title.question_due(false, "crash_guard", false), "kein Marker: keine Frage")
+	var s := _settings({"settings_version": 3, "graphics_mode": "modern"})
+	s.call("disarm_crash_guard")
+	s.call("arm_crash_guard")
+	s.set("crash_guard", FileAccess.file_exists(MARKER))
+	assert_false(bool(s.get("crash_guard_asked")), "ein neuer Lauf hat noch nicht gefragt")
+	s.call("note_crash_strike")                     # „Bei Arcade bleiben“ the first time …
+	s.call("disarm_crash_guard", false)
+	s.set("crash_guard_asked", true)                # … as the title records it
+	assert_eq(FileAccess.get_file_as_string(str(s.call("strikes_path"))).strip_edges(), "1", "ein Fehlstart gemerkt")
+	assert_false(Title.question_due(bool(s.get("crash_guard")), str(s.call("effective_graphics")["reason"]), bool(s.get("crash_guard_asked"))),
+		"derselbe Lauf, neuer Titel: keine zweite Frage")
+	assert_eq(str(s.get("graphics_mode")), "modern", "die Wahl bleibt nach einem Absturz")
+	s.call("disarm_crash_guard")
+	s.free()
+	JsonFile.remove_all(FILE)

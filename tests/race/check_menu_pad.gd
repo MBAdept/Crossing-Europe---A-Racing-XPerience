@@ -14,6 +14,9 @@ extends SceneTree
 ##                the name is unchanged
 ##   beenden      title: "Beenden" asks first (the game keeps running), B cancels; the title is not left on
 ##                "Beenden" afterwards (GameFlow.title_choice)
+##   absturz      title after a Modern run that did not end (crash-guard marker): the question comes once, B („Bei
+##                Arcade bleiben“, the first time) keeps "Modern" as the choice and notes one strike; a new title of the
+##                same run does not ask again (UI2: it asked „zum zweiten Mal“ and stored "Arcade" after one crash)
 ##   rennen       race: RT and the stick of device 1 drive, Start (device 1) pauses; a collision vibrates the pad, the
 ##                pause stops it; the view is interpolated between two steps
 ##   drift        race: pad 0 lies around with a drifting stick (0.16) while pad 1 drives – no steering; a clear push
@@ -24,6 +27,7 @@ extends SceneTree
 ## removed afterwards. Autoloads are accessed untyped (this script compiles before they exist).
 
 const SETTINGS_TEST := "user://test_check_menu_pad_settings.json"
+const MARKER_TEST := "user://test_check_menu_pad_modern_start.lock"
 
 var _gf: Node
 var _settings: Node
@@ -172,6 +176,7 @@ func _run() -> void:
 	await _check_typing()
 	await _check_osk()
 	await _check_quit()
+	await _check_crash_question()
 	await _check_race()
 	_settings.set("file_path", _old_settings_path)
 	_settings.set("player_name", _old_name)
@@ -309,6 +314,42 @@ func _check_quit() -> void:
 	var on_quit: bool = _focus() == again_buttons[again_buttons.size() - 1]
 	_check("beenden", asked and gone and choice == -1 and not on_quit,
 		"Abfrage vor dem Beenden (%s), B bricht ab (%s), gemerkte Wahl %d, neuer Titel auf „Beenden“ %s" % [asked, gone, choice, on_quit])
+
+
+func _check_crash_question() -> void:
+	var old_marker := str(_settings.get("marker_path"))
+	var old_mode := str(_settings.get("graphics_mode"))
+	_settings.set("marker_path", MARKER_TEST)
+	_settings.call("disarm_crash_guard")             # no strikes of an earlier run of this check
+	_settings.set("graphics_mode", "modern")
+	_settings.call("arm_crash_guard")                # as a Modern stage leaves it when the game dies
+	_settings.set("crash_guard", true)               # as the start finds it (Settings._ready)
+	_settings.set("crash_guard_asked", false)
+	var reason := str((_settings.call("effective_graphics") as Dictionary).get("reason", ""))
+	var title: Node = await _go("title")
+	await _frames(4)
+	var box: Variant = title.get("confirm_box")
+	var asked := bool(title.call("has_modal")) and box != null and is_instance_valid(box)
+	var first := asked and not str((box as Node).get("message")).contains("zweiten")
+	var on_stay: bool = asked and _focus() == (box as Node).get("no_button")
+	await _tap(JOY_BUTTON_B)                         # „Bei Arcade bleiben“
+	await _frames(4)
+	var answered := not bool(title.call("has_modal"))
+	var mode := str(_settings.get("graphics_mode"))
+	var sp := str(_settings.call("strikes_path"))
+	var strikes := FileAccess.get_file_as_string(sp).strip_edges() if FileAccess.file_exists(sp) else ""
+	var still_arcade := not bool(_settings.call("is_modern"))
+	var again: Node = await _go("title")             # like the title after an attract demo, the options or a race
+	await _frames(4)
+	var asked_again := bool(again.call("has_modal"))
+	_check("absturz", reason == "crash_guard" and asked and first and on_stay and answered and mode == "modern"
+		and strikes == "1" and still_arcade and not asked_again,
+		"Grund '%s', Frage (%s, erste: %s, Fokus „Bei Arcade bleiben“: %s), B beantwortet (%s), Wahl '%s', Fehlstarts '%s', dieser Lauf Arcade (%s), neuer Titel fragt wieder: %s" % [
+			reason, asked, first, on_stay, answered, mode, strikes, still_arcade, asked_again])
+	_settings.call("disarm_crash_guard")
+	_settings.set("crash_guard_asked", false)
+	_settings.set("marker_path", old_marker)
+	_settings.set("graphics_mode", old_mode)
 
 
 func _check_race() -> void:
