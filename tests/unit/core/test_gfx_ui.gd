@@ -238,7 +238,7 @@ func test_stage_result_watchdog_offers() -> void:
 	assert_eq(ResultScreen.offer_text("", "medium", false), "", "kein Angebot: kein Text")
 
 
-## The result page offers what the suggestion changes, nothing for a stub, an abort or the preset already in use.
+## The result page offers what the suggestion changes, nothing for an abort or the preset already in use.
 func test_benchmark_offers() -> void:
 	var stored := {"preset": "medium", "shadows": 2, "details": 1, "scale": 100, "aa": 1, "effects": 1}
 	var res := {"scenes": [{"id": "a"}], "suggested_preset": "high", "suggested_mode": "modern"}
@@ -250,9 +250,6 @@ func test_benchmark_offers() -> void:
 	assert_true(BenchmarkScreen.offer_of(res, stored, "arcade").is_empty(), "schon Arcade")
 	res["suggested_mode"] = "modern"
 	res["suggested_preset"] = "low"
-	res["renderer_stub"] = true
-	assert_true(BenchmarkScreen.offer_of(res, stored, "modern").is_empty(), "Gerüst-Renderer: kein Vorschlag")
-	res.erase("renderer_stub")
 	res["aborted"] = true
 	assert_true(BenchmarkScreen.offer_of(res, stored, "modern").is_empty(), "abgebrochen: kein Vorschlag")
 

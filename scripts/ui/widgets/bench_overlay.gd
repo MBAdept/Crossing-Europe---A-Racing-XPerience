@@ -1,15 +1,17 @@
 class_name BenchOverlay
 extends Control
 ## Overlay of the Leistungstest (v0.8.0) over the race picture while ModernBenchmark drives its scenes: one pill,
-## centred under the HUD's route bar, with the badge "LEISTUNGSTEST", "Szene 2 von 3 · Stadt bei Nacht im Regen" (or
+## centred under the HUD's distance tab, with the badge "LEISTUNGSTEST", "Szene 2 von 3 · Stadt bei Nacht im Regen" (or
 ## "… wird vorbereitet" while the renderer still prepares the stage) and how to end it (B / Esc); along the bottom
 ## edge a thin line that fills up over the whole test. The race picture and the full HUD stay as in a race – they
 ## are what is measured. The layout follows the size of the picture (Modern fills a 16:10 window).
 ## GameFlow puts it on a canvas layer above the race scene and feeds it from the runner's public state.
 
 const LAYER := 60
-## Top of the pill: under the HUD's route bar (it ends at y 152 in every window size – the HUD lays out from the top).
-const PILL_Y := 162.0
+## Top of the pill: under the HUD's distance tab (Hud.GOAL_Y 102, 34 high) and the penalty badge below it (GOAL_Y + 40,
+## 24 high – it ends at y 166), 10 px apart; the HUD lays out from the top in every window size (UI2: the route bar
+## it was placed under is gone since v0.8.0, the badge overlapped it by 4 px).
+const PILL_Y := 176.0
 
 var runner: Node = null              ## ModernBenchmark: scene_index, scene_count, scene_name, phase (duck-typed)
 var progress := 0.0                  ## 0..1 of the whole test (signal progress of the runner)
@@ -53,7 +55,7 @@ func scene_text() -> String:
 func _draw() -> void:
 	var w := size.x if size.x > 2.0 else 1280.0
 	var h := size.y if size.y > 2.0 else 720.0
-	# one pill, centred under the HUD's route bar (top centre is the HUD's stage clock, the bottom corners its tank
+	# one pill, centred under the HUD's distance tab (top centre is the HUD's stage clock, the bottom corners its tank
 	# and speedometer): badge, scene, how to end it (the key of the active device)
 	var badge_text := tr("LEISTUNGSTEST")
 	var text := scene_text()

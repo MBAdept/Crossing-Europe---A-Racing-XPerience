@@ -155,8 +155,9 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
 - **Ablauf**: `GameFlow.start_benchmark()` startet `ModernBenchmark` (`scripts/race3d/benchmark.gd`, zur Laufzeit
   geladen), der die Rennszene über `start_attract_stage()` zeigt (`setup.gfx = "modern"`, nichts wird gespeichert).
   Je Szene: Vorbereitung hinter dem Ladebild (nicht gemessen), 1 s Einschwingen, dann das Messfenster. Über dem
-  Rennbild steht eine Leiste unter der Streckenleiste des HUD („LEISTUNGSTEST · Szene 2 von 3 · Stadt bei Nacht im
-  Regen · B Abbrechen“), am unteren Rand füllt sich eine Linie. B / Esc bricht ab, ein verlorener Fensterfokus auch.
+  Rennbild steht eine Leiste unter der Restdistanz des HUD und einem Strafabzeichen („LEISTUNGSTEST · Szene 2 von 3
+  · Stadt bei Nacht im Regen · B Abbrechen“, `BenchOverlay.PILL_Y`), am unteren Rand füllt sich eine Linie. B / Esc
+  bricht ab, ein verlorener Fensterfokus auch.
 - **Messwerte je Szene**: Bilder pro Sekunde im Mittel und „1 % niedrig“, Bildzeit (95. und 99. Perzentil),
   GDScript-Zeit des Renderers (`script_ms`), Draw Calls und Dreiecke samt Schattendurchgängen (aus `perf_stats()` des
   Renderers, viermal je Sekunde abgetastet). Die langsamste Szene entscheidet über den Vorschlag
@@ -164,8 +165,8 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   Reserve (Median ≤ Ziel / 1,5 und 99 % im Ziel) → eine Stufe höher. Ziel ist die Bildzeit der Anzeige, nie kürzer
   als 1/60 s (ein 144-Hz-Bildschirm macht 60 Bilder/s nicht „langsam“, A-2).
 - **Ergebnisseite**: Tabelle der Szenen, Grafikkarte, Voreinstellung, Auflösung, V-Sync, das Urteil und „„Mittel“
-  übernehmen“ bzw. „Zu Arcade wechseln“ (nicht bei einem Abbruch, beim Gerüst-Renderer oder wenn der Vorschlag schon
-  eingestellt ist), „Noch einmal“, „Zurück“ (zur Seite GRAFIK, Fokus auf „Leistungstest“).
+  übernehmen“ bzw. „Zu Arcade wechseln“ (nicht bei einem Abbruch oder wenn der Vorschlag schon eingestellt ist),
+  „Noch einmal“, „Zurück“ (zur Seite GRAFIK, Fokus auf „Leistungstest“).
 - **Datei** `user://leistungstest.json` (auf dem Steam Deck `~/.local/share/godot/app_userdata/Crossing Europe –
   A Racing Xperience/leistungstest.json`, unter Windows `%APPDATA%\Godot\app_userdata\…`; der Pfad steht auf der
   Ergebnisseite) und zusätzlich `--bench-out=<datei>`:
@@ -182,7 +183,7 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   `primitives_shadow`, `frame_draw_calls` / `frame_primitives` (ganzes Bild samt HUD), `sim_ms`, `prepare_s`,
   `video_mem_mb`; sonst `suggested_mode`, `verdict`, `worst_scene`, `headroom`, `target_ms`, `refresh_hz` (−1 =
   unbekannt), `vsync`, `seconds`, `game_version`, `os`, `cpu`, `cpu_threads`, `vendor`, `driver`, `renderer_stub`
-  (der Build zeichnet Modern erst als Gerüst – die Zahlen sagen dann nichts über die fertige Grafik), `fallback`,
+  (aus der Bauzeit, im ausgelieferten Spiel immer `false`), `fallback`,
   `aborted`, `error`.
 - **Rückfall**: Lässt sich Modern nicht starten (Selbsttest, Manifest, Renderer fehlt), endet der Test sofort mit
   `"fallback": <Grund>`, ohne Szenen und mit dem Vorschlag Arcade – und schreibt die Datei trotzdem (das *ist* das
@@ -216,7 +217,7 @@ tools/gfx_previews.sh --only=modern --gfx-preset=high --km=2.0  # nur Modern
 | `--bench=<id,…\|all>`, `--bench-out=<datei>`, `--bench-seconds=<s>` | Leistungstest, dann Ende |
 | `--screen=graphics_choice` (`--recommend=arcade\|modern`, `--existing-player=0\|1`) | Auswahl mit Beispieldaten |
 | `--screen=options --options-tab=grafik` | Optionen, Seite GRAFIK |
-| `--screen=benchmark` (`--bench-sample=ok\|slow\|arcade\|fallback\|stub\|abort`) | Leistungstest-Seiten |
+| `--screen=benchmark` (`--bench-sample=ok\|slow\|arcade\|fallback\|abort`) | Leistungstest-Seiten |
 | `--screen=title --sample-crash-guard` | Titel mit der Absturz-Frage |
 | `--screen=vehicle --sample-vehicle=<id>` (`--showroom-force[=ids]`, `--showroom-still`) | Fahrzeugwahl, Showroom |
 | `--screen=result --sample-gfx-fallback[=<grund>]` | Etappenergebnis mit dem Hinweis nach einem Rückfall |
