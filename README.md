@@ -7,9 +7,54 @@ Nachtankzwang, Radarfallen und Polizei, Tageszeit und Wetter. Vorbilder: *Enduro
 - Design: [docs/Design-Dokument.md](docs/Design-Dokument.md)
 - Technik: [ARCHITECTURE.md](ARCHITECTURE.md) und die Moduldokus in [docs/](docs/)
 - Engine: Godot 4.7.2 (GDScript, Renderer „GL Compatibility“), alle Fahrzeuge, Bäume, Gebäude, Tankstellen und
-  Symbole prozedural in Blender 5.2 modelliert und als Sprites gerendert
-- Stand: **v0.7.0 – Längere Etappen, Tank im Rennen, Wien – Hamburg und Bukarest – Calais**; alle acht Schritte des
-  Prototyp-Plans sind umgesetzt, alle Zahlen sind Startwerte zum Testen.
+  Symbole prozedural in Blender 5.2 modelliert – für „Arcade“ als Sprites gerendert, für „Modern“ als 3D-Modelle
+  exportiert ([docs/modelle.md](docs/modelle.md))
+- Stand: **v0.8.0 – Grafikmodus „Modern“**: ein echter 3D-Renderer neben dem unveränderten Arcade-Bild; alle Zahlen
+  sind Startwerte zum Testen.
+
+## Neu in v0.8.0
+
+Zwei Grafikmodi in einem Spiel. **„Arcade“** ist das Spiel wie bis v0.7.0 – Bild für Bild unverändert. **„Modern“**
+zeichnet dieselbe Strecke, denselben Verkehr und dieselbe Physik als **echtes 3D**, mit eigenem Klang und Musik im
+Rennen. Rennen, Bestzeiten, Spielstand und Bestenlisten gelten für beide Modi gemeinsam (geprüft: über das ganze
+Rennen Kiel – Nürnberg in beiden Modi dieselbe Prüfsumme der Simulation). Beim ersten Start fragt das Spiel einmal, wie es aussehen soll, und empfiehlt den
+Modus, der zum Rechner passt; umstellen lässt sich jederzeit unter Optionen → GRAFIK
+([docs/grafik-modi.md](docs/grafik-modi.md)).
+
+- **Eine echte 3D-Welt im ganzen Netz**: Fahrbahn mit allen Markierungen (Beton und Asphalt verschiedenen Alters),
+  Leitplanken und Leitpfosten, Gelände mit Hügeln und Tälern bis zum Horizont, Felder mit Saatreihen, Fahrgassen und
+  Hecken, Haufenwolken mit Wolkenschatten; die Kamera blickt in Kurven leicht mit. Was Arcade zeigt, steht in Modern
+  an derselben Stelle, und nichts nimmt dort mehr Sicht als in Arcade – das prüft eine Fairness-Prüfung auf allen
+  Etappen ([docs/renderer-modern.md](docs/renderer-modern.md) §7).
+- **Alle Fahrzeuge als 3D-Modelle**: die fünf eigenen Autos und der ganze Verkehr – Kleinwagen, Limousinen, Kombis,
+  SUV, Transporter, Busse, Lkw mit verschiedenen Aufbauten und die Polizei aller 18 Länder – mit Scheinwerfern, Rück-
+  und Bremslicht, Blinkern und Blaulicht. Die Fahrzeugwahl wird zum 3D-Showroom.
+- **Licht, Nacht und Wetter**: Sonne mit Schatten, Scheinwerferkegel, Straßenlaternen, nachts lebendig erleuchtete
+  Fenster, Regen und Schneefall, Gischt hinter den Autos, eine nasse Fahrbahn, in der sich die Lichter spiegeln,
+  Schnee auf Dächern, Bäumen und Leitplanken.
+- **Städte und Wahrzeichen**: alle 46 Stadthäuser in 15 Baustilen als Modelle – Fachwerk, Hansegiebel,
+  Grachtenhäuser, Haussmann-Fassaden, Wiener Gründerzeit, Plattenbau, spanische, italienische, baltische und
+  Balkan-Häuser –, alle 33 Wahrzeichen in 3D, jedes im Blickwinkel seines Arcade-Bildes, am Horizont die Skyline der
+  Zielstadt ([docs/staedte.md](docs/staedte.md)).
+- **Tunnel, Brücken, Wasser**: Röhren mit Notgehweg, Leuchten und SOS-Nischen, Portale mit bewachsenem Hügel; Wasser
+  mit Wellen und Spiegelung, Kaimauern, Pfeiler, Steinbögen, Fachwerk- und Schrägseilbrücken; dazu Tankstellen,
+  Grenzstationen, Start- und Zieltor und Blitzer in 3D.
+- **Pflanzen**: Eiche, Birke, Buche, Kiefer, Fichte, Pappel, Zypresse, Olive, Palme, Heide und Felsen, je nach
+  Landschaft; ferne Bäume und Häuser wechseln weich in eine einfachere Form.
+- **Klang „Modern“**: ein neuer Motorklang für alle fünf Autos, Raumklang je Umgebung (Wald, Tal mit Echo, Stadt,
+  Brücke, Tunnel …), Klangteppiche, Vogelrufe, Glocken, eigene Verkehrsklänge und ein neues Martinshorn; die
+  Titelmelodie neu abgemischt, drei Rennstücke und ein Zwischenspiel zwischen den Etappen
+  ([docs/audio-modern.md](docs/audio-modern.md)). „Klang“ folgt der Grafik oder wird einzeln gewählt, „Musik im
+  Rennen“ lässt sich ausschalten.
+- **Qualität und Leistungstest**: Voreinstellungen Steam Deck, Niedrig, Mittel, Hoch und Eigene (Schatten, Details,
+  Auflösung, Kantenglättung, Effekte) und ein eingebauter Leistungstest (Optionen → GRAFIK). Läuft eine Etappe zu
+  langsam, senkt das Spiel die Qualität für diese Etappe und bietet danach an, sie zu behalten oder zu Arcade zu
+  wechseln; bricht Modern ab, fragt der nächste Start einmal nach. Startet Modern gar nicht, hilft die Startoption
+  `-- --graphics=arcade` ([docs/grafik-modi.md](docs/grafik-modi.md) „Notschalter“).
+- **Steam Deck**: Modern füllt den ganzen 16:10-Bildschirm; die Voreinstellung „Steam Deck“ stammt aus Messungen auf
+  dem Deck ([docs/steam-deck.md](docs/steam-deck.md)).
+- **Für beide Modi**: Die Rennanzeige zeigt oben nur noch „noch … km“ (der Streckenbalken ist weg), und die
+  Radarwarnung kommt je Radar zufällig 5–10 km vorher.
 
 ## Neu in v0.7.0
 
@@ -197,7 +242,9 @@ Läuft als Nicht-Steam-Spiel auf dem Steam Deck und ist komplett mit dem eingeba
 Tastenhinweise zeigen dort nur Gamepad-Tasten, Namen gibt man über eine Bildschirmtastatur ein, die Menüs füllen den
 16:10-Bildschirm, die Vibration gibt Steam Input an die Haptik des Decks weiter. Prüfungen (v0.3.0 und v0.5.1),
 Messwerte und empfohlene Einstellungen (Vorlage „Gamepad“, Vollbild, kein Proton, Bildrate 60 oder für mehr Akku
-40/45/30): [docs/steam-deck.md](docs/steam-deck.md).
+40/45/30): [docs/steam-deck.md](docs/steam-deck.md). Seit v0.8.0 läuft dort auch der Modus „Modern“ – beim ersten
+Start vorausgewählt, mit der Voreinstellung „Steam Deck“ und über den ganzen 16:10-Bildschirm; Notschalter, Prüfliste
+und Messwerte stehen ebenfalls in [docs/steam-deck.md](docs/steam-deck.md).
 
 ## Steam-Artwork
 
@@ -210,6 +257,9 @@ Einrichten steht in [marketing/steam/README.md](marketing/steam/README.md).
 
 ## Was drin ist
 
+- **Zwei Grafikmodi** *(seit v0.8.0)*: „Arcade“ (das Pseudo-3D unten) und „Modern“ (echtes 3D mit Modellen, Licht,
+  Schatten, Wetter in der Luft und eigenem Klang), umschaltbar in den Optionen; dieselbe Simulation, dieselben
+  Bestenlisten ([docs/grafik-modi.md](docs/grafik-modi.md), [docs/renderer-modern.md](docs/renderer-modern.md)).
 - **Pseudo-3D** aus kurzen Segmenten (Node2D mit `_draw`), Kurven, Hügel mit Kuppen, Tunnel mit Lichterreihen,
   Grenzübergänge mit EU-Schild, Zollhäuschen, neuer Landschaft und landestypischer Polizei.
 - **Zeitraffer 10** *(seit v0.7.0, vorher 12)*: Die Straße scrollt mit Tachotempo, Kilometerzähler und Uhr laufen
@@ -241,7 +291,8 @@ Einrichten steht in [marketing/steam/README.md](marketing/steam/README.md).
   und Rennen mit Fahrzeug, Wetter- und Tageszeit-Symbol; Namenseingabe auch per Gamepad; Spielstand nach jeder Etappe.
 - **Sound** komplett prozedural: fünf eigene Motoren aus einem physikalisch angelehnten Modell mit Getriebe je Auto
   ([docs/motorsound.md](docs/motorsound.md)), Wind, Martinshorn, Blitzer, Tanken; Titelmelodie (Synthwave-Rock, offline
-  synthetisiert mit `tools/audio/music_synth.py`).
+  synthetisiert mit `tools/audio/music_synth.py`). Im Klang „Modern“ (seit v0.8.0) eigene Motoren, Raumklang,
+  Umgebung und Verkehr sowie Musik im Rennen ([docs/audio-modern.md](docs/audio-modern.md)).
 - **Titelbildschirm** mit Titelbild und Attract-Modus (Demo nach einer Minute ohne Eingabe, [docs/ui.md](docs/ui.md)).
 
 ## Entscheidungen zu den offenen Punkten
