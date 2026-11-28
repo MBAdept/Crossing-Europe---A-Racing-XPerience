@@ -1,0 +1,161 @@
+extends CanvasLayer
+## Screen post of the mode "Modern" (R8, contract wave 7, §4.4.4 slot "post"): canvas layer 1 – above the 3D picture,
+## below the overlays (2) and the HUD (5); assets/shaders/modern/post.gdshader.
+##  * Drops of rain on the lens while it rains (palette "wet", not in a tunnel): MAX_DROPS places, each drop appears,
+##    stays and fades in its own rhythm of view time (no wall clock, no random state – the same view time gives the
+##    same picture, Rule 10); with speed the drops are pushed outwards. As many places are used as it rains (wet).
+##  * Speed: from speed_from_kmh to speed_full_kmh a light zoom blur grows at the left and right edges above the road.
+## Neither darkens the road: a drop only brightens (max), the blur never reaches the middle or the road.
+## Only at "Effekte: Voll" (levels.post_drops / levels.post_speed) and only when config graphics.modern.post allows
+## it; hidden while there is nothing to show (no copy of the picture then). The tunnel exit's after-glow is drawn by
+## the environment rig on the same layer before this one (it is added to the tree first).
+## Duck-typed layer: setup(renderer), apply_quality(levels), quality_lowered(levels), update(view, dt),
+## warmup_nodes(), snapshot(). Owner: R8 (wave 7), then PERF.
+
+const POST_LAYER := 1
+const MAX_DROPS := 16                  ## = MAX_DROPS of post.gdshader
+const WARM_FRAMES := 12                ## frames drawn at strength 0 behind the loading cover (shader warm-up, D10)
+
+var rect: ColorRect
+var material: ShaderMaterial
+
+var _renderer: Node
+var _drops_level := false
+var _speed_level := false
+var _cfg := {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0,
+	"speed_full_kmh": 240.0, "blur_max": 0.35}
+var _buf: Array[Vector4] = []
+var _shown_drops := 0
+var _speed01 := 0.0
+var _warm := 0
+var _size := Vector2.ZERO
+
+
+func _init() -> void:
+	layer = POST_LAYER
+	rect = ColorRect.new()
+	rect.name = "Post"
+	rect.color = Color.BLACK
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.visible = false
+	add_child(rect)
+	_buf.resize(MAX_DROPS)
+	_buf.fill(Vector4.ZERO)
+
+
+func setup(renderer: Node) -> void:
+	_renderer = renderer
+	material = ShaderMaterial.new()
+	material.shader = ModernMaterials.shared().shader("post")
+	rect.material = material
+	var all: Variant = renderer.get("cfg") if renderer != null else null
+	var cfg: Variant = ConfigLoader.lookup(all, "graphics.modern.post", {}) if all is Dictionary else {}
+	if cfg is Dictionary:
+		for k: String in (cfg as Dictionary):
+			if _cfg.has(k):
+				_cfg[k] = (cfg as Dictionary)[k]
+	material.set_shader_parameter(&"blur_max", clampf(float(_cfg["blur_max"]), 0.0, 0.6))
+
+
+func apply_quality(levels: Dictionary) -> void:
+	_drops_level = bool(levels.get("post_drops", false)) and bool(_cfg["drops"])
+	_speed_level = bool(levels.get("post_speed", false)) and bool(_cfg["speed"])
+
+
+## The slowness watchdog lowered the preset: the post follows (it selects no shader variant).
+func quality_lowered(levels: Dictionary) -> void:
+	apply_quality(levels)
+
+
+## Drawn at strength 0 (the identity) through the next frames so the program is compiled behind the loading cover.
+func warmup_nodes() -> Array:
+	if _drops_level or _speed_level:
+		_warm = WARM_FRAMES
+	return []
+
+
+func update(view: Dictionary, _dt: float) -> void:
+	if material == null:
+		return
+	var size := rect.size
+	if size != _size and size.x > 0.0:
+		_size = size
+		material.set_shader_parameter(&"rect_size", _size)
+	var t := float(view.get("time", 0.0))
+	var kmh := float(view.get("speed", 0.0))
+	var pal: Dictionary = view.get("palette", {})
+	var wet := clampf(float(pal.get("wet", 0.0)), 0.0, 1.0)
+	var tunnel01 := 1.0 if bool(view.get("camera_in_tunnel", false)) else 0.0
+	if _renderer != null:
+		var env: Node = _renderer.get("env")
+		if env != null:
+			var st: Variant = env.get("state")
+			if st is Dictionary and not (st as Dictionary).is_empty():
+				tunnel01 = float((st as Dictionary).get("tunnel01", tunnel01))
+	_speed01 = speed_amount(kmh, float(_cfg["speed_from_kmh"]), float(_cfg["speed_full_kmh"])) if _speed_level else 0.0
+	_shown_drops = 0
+	if _drops_level and wet > 0.0 and tunnel01 < 0.999:
+		var strength := float(_cfg["drop_strength"]) * (1.0 - tunnel01)
+		var px: Array = _cfg["drop_px"]
+		_shown_drops = drops(t, wet, _speed01, strength, _size if _size.x > 0.0 else Vector2(1280.0, 720.0),
+			float(px[0]), float(px[1]), _buf)
+	var warm := _warm > 0
+	if warm:
+		_warm -= 1
+	var show := _shown_drops > 0 or _speed01 > 0.0 or warm
+	if rect.visible != show:
+		rect.visible = show
+	if not show:
+		return
+	material.set_shader_parameter(&"speed", _speed01)
+	material.set_shader_parameter(&"drop_count", _shown_drops)
+	if _shown_drops > 0:
+		material.set_shader_parameter(&"drops", _buf)
+
+
+## 0 below `from_kmh`, 1 from `full_kmh`, smooth between (pure).
+static func speed_amount(kmh: float, from_kmh: float, full_kmh: float) -> float:
+	if kmh <= from_kmh:
+		return 0.0
+	return smoothstep(from_kmh, maxf(full_kmh, from_kmh + 1.0), kmh)
+
+
+## A fixed pseudo-random number 0 … 1 of three integers (pure – the same arguments give the same number).
+static func hash3(a: int, b: int, c: int) -> float:
+	var h := (a * 73856093) ^ (b * 19349663) ^ (c * 83492791)
+	h = (h ^ (h >> 13)) * 1274126177
+	h = h ^ (h >> 16)
+	return float(h & 0xffffff) / float(0x1000000)
+
+
+## The drops at view time `t` (pure): writes up to MAX_DROPS Vector4 (centre x, y in pixels of `size`, radius in
+## pixels, strength) to `out` and returns how many are in use. `wet` 0 … 1 decides how many places are used, `speed01`
+## pushes each drop outwards over its life (the air stream), `strength` is the most a drop covers.
+static func drops(t: float, wet: float, speed01: float, strength: float, size: Vector2, r_min: float, r_max: float,
+		out: Array[Vector4]) -> int:
+	var places := clampi(int(ceil(float(MAX_DROPS) * clampf(wet, 0.0, 1.0))), 0, MAX_DROPS)
+	var scale := size.y / 720.0
+	var n := 0
+	for i in places:
+		var period := 2.6 + 2.2 * hash3(i, 0, 1)
+		var tt := t + hash3(i, 0, 2) * period
+		var cycle := int(floor(tt / period))
+		var u := (tt - float(cycle) * period) / period
+		var life := smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.55, 1.0, u))
+		if life <= 0.0:
+			continue
+		var pos := Vector2(0.06 + 0.88 * hash3(i, cycle, 3), 0.05 + 0.62 * hash3(i, cycle, 4)) * size
+		var out_dir := (pos - size * Vector2(0.5, 0.45)).normalized()
+		pos += out_dir * u * speed01 * 60.0 * scale
+		var r := lerpf(r_min, r_max, hash3(i, cycle, 5)) * scale
+		out[n] = Vector4(pos.x, pos.y, r, strength * life)
+		n += 1
+	for j in range(n, MAX_DROPS):
+		out[j] = Vector4.ZERO
+	return n
+
+
+func snapshot() -> Dictionary:
+	return {"post": {"visible": rect.visible, "drops": _shown_drops, "speed": snappedf(_speed01, 0.0001),
+		"drops_level": _drops_level, "speed_level": _speed_level, "warm": _warm}}
