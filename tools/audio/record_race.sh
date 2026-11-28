@@ -8,9 +8,9 @@
 # Output in <out dir>: race_<profile>.flac (48 kHz stereo), race_<profile>.mp3 (to listen to) and race_<profile>.log
 # (the run, with lines "ZEIT <game s> <screen>" – the time axis of the recording).
 # The sound is written by tools/audio/record_race.gd (run_race.gd plus a WAV writer). Movie Maker only gives the
-# clock; its video (always 1280×720, about 3 MB per second of game time) is cut back to nothing every 20 s while it
+# clock; its video (always 1280×720, about 5.6 MB per second of game time) is cut back to nothing every 20 s while it
 # runs – Godot writes on at its offset, the gap stays a hole in the file and takes no disk space. The picture is the
-# Arcade renderer (the sound does not read the renderer, contract Rule 4). Kiel – Nürnberg: about 35 min of game
+# Arcade renderer (the sound does not read the renderer, contract Rule 4). Kiel – Nürnberg: about an hour of game
 # time, several hours here (llvmpipe). Needs xvfb-run, ffmpeg and truncate. Environment: GODOT, XDG_DATA_HOME
 # (absolute; otherwise a temporary user folder). Package AU-E (docs/audio-modern.md §17).
 set -uo pipefail
