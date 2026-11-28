@@ -2164,3 +2164,39 @@ KRITIK-R / AU-R2)**
   silent) and checks MSfx muted / MMusic playing in the demo.
 - Not done: race tracks 4–5 (contract: only if everything else is done; 6.5 MB of the music budget left, two tracks at
   q5 need about 7.4 MB). Wine smoke test with the engine thread stays with QA3.
+
+**A-37 R8: effects and polish (lead, wave 7)**
+- "Effekte" levels differ in effects only: `tests/race3d/render/check_effects_levels.gd` (render group `modern`) draws
+  the same frozen view with "Mittel" and effects 0, 1 and 2 in five scenes (day, night, rainy night, rain by day,
+  tunnel at night); the mean luminance of the pixels the levels share (luminance within 0.03) may differ by at most
+  2 %, and those pixels must be at least 70 % of the picture – for the ground and for the whole picture. On the road
+  (asphalt and lane lines 25–60 m ahead) at most 1 % of the points may be 0.03 darker at the higher level; at "Voll"
+  the bright pixels keep at least 98 % with SSAO; the post layer shows drops at "Voll" in rain and nothing below.
+- Glow is off on every level (`graphics.levels.effects[].glow` false, also `Gfx.DEFAULT_LEVELS`): in the Compatibility
+  renderer of Godot 4.7.2 switching glow on sends the picture through another path that crushes near-black values and
+  breaks dark gradients into bands (a visible edge at the top of every night picture); glow itself changed 0.00–0.02 %
+  of the pixels. The key stays. This replaces the glow column of the effects table in §4.10 (glow at levels 1 and
+  2), and the table gains `post_drops`/`post_speed` (on at level 2 only).
+- SSAO quality: `quality.gd` sets the RenderingServer SSAO quality from `levels.ssao_quality` (0 very low, 1 low,
+  2 medium; Compatibility uses only the quality) with the other render states and restores the project's setting
+  when Modern is left. "Voll" uses 1. In Compatibility SSAO multiplies the whole final picture, lights included
+  (limit above). `ssao`/`ssao_quality` are not FIXED_KEYS: the watchdog's step from "Hoch"/"Steam Deck" to "Mittel"
+  during the countdown switches the post-shader variant once (accepted, an exception to D10).
+- The reserved slot "post" is filled: `scripts/race3d/layers/post.gd` + `assets/shaders/modern/post.gdshader` (canvas
+  layer 1, below the overlays and the HUD; the tunnel exit's after-glow on the same layer comes first by node
+  index). Drops of rain on the lens (not in a tunnel; they only brighten) and a light zoom blur in the outer seventh of
+  each side from 150 km/h (not in a tunnel) – both only at "Voll" (new keys `levels.effects[].post_drops`,
+  `post_speed`) and switchable (`graphics.modern.post`, damaged entries fall back); from view time alone (Rule 10);
+  hidden while there is nothing to show; warmed up behind the loading cover. Owner: R8, then PERF in wave 8.
+- `sky2d.gdshader` dithers half an 8-bit step with a fixed pattern of the pixel position (no TIME): the dark night sky
+  showed as bands.
+- `wet_reflections` has no effect of its own in v0.8.0: a transparent surface gets the screen texture but no depth
+  texture with MSAA in the Compatibility renderer (measured), so no screen-space mirror. The analytic reflections
+  (lamp and vehicle streaks, Fresnel sky, R4) stay on every level. Candidate after v0.8.0: a mirrored camera for the
+  vehicles only.
+- Spray (`layers/weather.gd` spray parts, `spray.gdshader`): R8's per A-27; unchanged – the Leistungstest shows no
+  measurable script time for it on this machine.
+- `check_weather.gd` "teilchen" compares the presets Niedrig, Mittel, Hoch (effects 0, 1, 2) – Steam Deck has had
+  "Voll" like Hoch since A-30. ARCHITECTURE.md §15: the Deck preset {2, 2, 100, 2, 2}, the watchdog steps it to Mittel.
+- Modern goldens regenerated after looking at every changed frame (A-29): glow off (one step brighter in dark areas,
+  no glow on the brightest spot of a headlight cone), the sky dither, SSAO at "Hoch" (guardrail feet, around the car).

@@ -235,7 +235,7 @@ func test_levels_are_flat_typed_renderer_parameters() -> void:
 	var want_keys := ["preset", "shadows", "details", "scale", "aa", "effects", "shadow_casters", "shadow_splits", "shadow_blend",
 		"shadow_atlas", "shadow_distance_m", "shadow_filter", "blob_shadows", "vehicle_lod0_m", "vehicle_lod1_m", "prop_lod0_m",
 		"prop_lod1_m", "deco_density", "terrain_outer_m", "glow", "particles", "spray", "wet_reflections", "ssao", "ssao_quality",
-		"sky_reflections", "omni_pool", "sky_steps", "msaa", "scale_3d"]
+		"sky_reflections", "omni_pool", "sky_steps", "post_drops", "post_speed", "msaa", "scale_3d"]
 	for id: String in ["deck", "low", "medium", "high"]:
 		var lv := Gfx.levels(Gfx.quality(id, {}, g.get("presets", {})), g)
 		for k: String in want_keys:

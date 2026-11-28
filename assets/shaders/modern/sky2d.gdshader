@@ -104,5 +104,9 @@ void fragment() {
 		vec4 cl = texture(clouds, (p - clouds_rect.xy) / clouds_rect.zw);
 		c = c * (1.0 - cl.a) + cl.rgb;
 	}
+	// R8: dither of half a step of the 8-bit picture – a fixed pattern of the pixel position (interleaved gradient
+	// noise, no TIME, Rule 10). The dark night sky spans only a few steps over hundreds of rows; without it they show
+	// as bands (check_effects_levels pictures, docs/renderer-modern.md §21.2)
+	c += (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 	COLOR = vec4(c, 1.0);
 }

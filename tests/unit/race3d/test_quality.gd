@@ -213,3 +213,23 @@ func test_warm_up_phases() -> void:
 	assert_near(float(plan.call("progress", frame)), 1.0, 1.0e-6, "Fortschritt 1 am Ende")
 	assert_true(bool(plan.call("step", frame + 5, Transform3D.IDENTITY)), "fertig bleibt fertig")
 	parent.free()
+
+
+## R8: the SSAO quality follows "Effekte" (Voll: levels.ssao_quality of the configuration), and every step maps to a
+## quality of the RenderingServer.
+func test_ssao_quality_follows_the_level() -> void:
+	var vp := SubViewport.new()
+	var q: RefCounted = Quality.new()
+	var high := _levels("high")
+	q.call("apply", vp, high)
+	assert_eq(int((q.get("applied") as Dictionary)["ssao_quality"]), int(high["ssao_quality"]), "Hoch: SSAO-Qualität aus der Stufe")
+	q.call("apply", vp, _levels("low"))
+	assert_eq(int((q.get("applied") as Dictionary)["ssao_quality"]), 0, "Niedrig: SSAO-Qualität 0")
+	var steps: Array = Quality.SSAO_STEPS
+	assert_eq(steps.size(), 3, "drei Stufen 0 … 2")
+	assert_eq(int(steps[0][0]), RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, "Stufe 0: sehr niedrig")
+	assert_true(bool(steps[0][1]), "Stufe 0: halbe Auflösung")
+	assert_eq(Quality.ssao_settings().size(), 6, "die sechs Werte der Projekteinstellung")
+	q.call("restore")
+	assert_true((q.get("applied") as Dictionary).is_empty(), "nach restore() ist nichts mehr gesetzt")
+	vp.free()

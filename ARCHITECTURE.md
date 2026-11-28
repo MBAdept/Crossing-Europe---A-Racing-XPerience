@@ -565,7 +565,7 @@ Gemessen auf der Test-VM (llvmpipe): 164–325 ms beim ersten Lauf, 49–86 ms d
 
 Eine Qualität sind fünf Werte: `shadows` 0–3 (Aus, Niedrig, Mittel, Hoch), `details` 0–2 (Niedrig, Mittel, Hoch),
 `scale` (3D-Auflösung in Prozent), `aa` 0–2 (Aus, MSAA 2×, MSAA 4×), `effects` 0–2 (Aus, Einfach, Voll).
-Voreinstellungen (config `graphics.presets`): `deck` {1, 1, 100, 1, 1}, `low` {0, 0, 75, 0, 0}, `medium`
+Voreinstellungen (config `graphics.presets`): `deck` {2, 2, 100, 2, 2} (seit A-30, nach den Messungen auf dem Deck), `low` {0, 0, 75, 0, 0}, `medium`
 {2, 1, 100, 1, 1}, `high` {3, 2, 100, 2, 2}; `custom` = die eigenen Werte des Spielers. `Gfx.levels()` macht daraus
 mit config `graphics.levels` ein flaches Wörterbuch für `ModernRenderer.apply_quality()`:
 
@@ -576,7 +576,8 @@ mit config `graphics.levels` ein flaches Wörterbuch für `ModernRenderer.apply_
 | `shadow_splits`, `shadow_blend`, `shadow_atlas`, `shadow_distance_m`, `shadow_filter`, `blob_shadows` | Schattenstufen (1 = orthogonal), Überblenden, Atlasgröße, Reichweite, Filter (0 hart, 1 weich niedrig, 2 weich mittel) |
 | `vehicle_lod0_m`, `vehicle_lod1_m`, `prop_lod0_m`, `prop_lod1_m` | Entfernung, bis zu der die feinste bzw. mittlere Detailstufe gilt |
 | `deco_density`, `terrain_outer_m` | Dichte rein dekorativer Requisiten, äußerster Geländering |
-| `glow`, `particles`, `spray`, `wet_reflections`, `ssao`, `ssao_quality`, `sky_reflections`, `omni_pool` | Effekte; `omni_pool` = echte Punktlichter (höchstens 8) |
+| `glow`, `particles`, `spray`, `wet_reflections`, `ssao`, `ssao_quality`, `sky_reflections`, `omni_pool`, `sky_steps` | Effekte; `omni_pool` = echte Punktlichter (höchstens 8); `glow` seit R8 auf keiner Stufe, `wet_reflections` in v0.8.0 ohne eigene Wirkung (docs/renderer-modern.md §21) |
+| `post_drops`, `post_speed` | R8: Regentropfen auf der Linse und Rand-Unschärfe ab hohem Tempo (`layers/post.gd`), nur bei „Voll“ |
 | `msaa`, `scale_3d` | MSAA 0/2/4, 3D-Skalierung 0,5–1,5 |
 
 Die Typen sind fest (JSON-Zahlen werden umgewandelt), fehlende oder beschädigte Einträge der Konfiguration fallen
@@ -589,7 +590,8 @@ Blinker, Schilder, Fahrbahnränder, Markierungen, Leitplanken, Tunnelwände).
 `force_mode` (`""|"arcade"|"modern"`), `presets`, `levels` (`shadows[4]`, `details[3]`, `aa[3]`, `effects[3]`),
 `modern` (Kamera `look_gain`, `look_m`, `yaw_max_deg`, `near_m`, `far_m`; `chunk_segments`, `load_path_m`,
 `landmark_path_m`, `keep_behind_m`, `threaded_build`, `commits_per_frame`, `fog`, `terrain`, `lights`, `sky_update_s`,
-`prewarm`), `watchdog` (`countdown_min_fps`, `slow_factor`, `too_slow_factor`), `benchmark` (`seconds`, `scenes[]` wie
+`prewarm`, `post` – die Nachbearbeitung von R8: `drops`, `speed`, `drop_strength`, `drop_px`, `speed_from_kmh`,
+`speed_full_kmh`, `blur_max`), `watchdog` (`countdown_min_fps`, `slow_factor`, `too_slow_factor`), `benchmark` (`seconds`, `scenes[]` wie
 `attract.scenes`), `budgets` je Voreinstellung (`draw_calls`, `primitives`, `script_ms`, `commit_ms` – Zielwerte für
 eine echte Grafikkarte, abgeleitet, nicht gemessen). Arcade liest nichts aus diesem Abschnitt.
 
@@ -627,7 +629,7 @@ nach einem Modern-Renderer ein Arcade-Renderer entsteht (Moduswechsel oder Rück
 lädt jeder Arcade-Start: sie ruft den Modern-Code nur über Skriptpfade auf (keine Klasse des Modern-Renderers als Typ).
 
 Signal `quality_lowered(preset)`: Der Wächter des Modern-Renderers (`perf_probe.gd`, D34 c) hat die Voreinstellung
-während des Countdowns einmal gesenkt (Hoch → Mittel → Niedrig, Steam Deck und Eigene → Niedrig). Die Sitzung zeigt im
+während des Countdowns einmal gesenkt (Hoch → Mittel → Niedrig, Steam Deck → Mittel, Eigene → Niedrig). Die Sitzung zeigt im
 HUD „Das Bild läuft zu langsam – die Grafikqualität ist für diese Etappe auf „…“ gesenkt.“ und schreibt das
 Ergebnisfeld `gfx_lowered` (die gesenkte Voreinstellung); gespeichert wird nichts, die nächste Etappe beginnt wieder
 mit der gewählten Qualität.
