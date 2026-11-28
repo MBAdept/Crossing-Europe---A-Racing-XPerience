@@ -1,4 +1,4 @@
-# Wiederaufnahme (zuletzt aktualisiert 28.11.2026 ~10:20 UTC)
+# Wiederaufnahme (zuletzt aktualisiert 28.11.2026 ~12:00 UTC)
 
 Haltung des Nutzers: Qualität vor Tempo, keine Prüfungen/Nacharbeit streichen; Lackflackern pausiert (A-21);
 „bitte ohne meine Testergebnisse erst einmal weitermachen“. Nutzer schreibt Deutsch; Tags/Releases macht der Nutzer.
@@ -195,6 +195,15 @@ Haltung des Nutzers: Qualität vor Tempo, keine Prüfungen/Nacharbeit streichen;
    Nächstes: voller Lauf m1/AUE/full1 (logs/full1.log) auswerten, dann ganzes Rennen je Profil
    (tools/audio/record_race.sh, Platz knapp: 64×36), Doku audio-modern §17, Vertrag A-36, Bericht deliver/AUE,
    unabhängige Prüfung, Tore.
+   28.11. ~12:00 AU-C2 FERTIG (#139 geschlossen, Bericht §5 Tore gefüllt: render_all 33/33, Skript brach danach ab,
+   weil ich es während des Laufs änderte). AU-E: Commits 736ea58, 79ef275, 7030dfe (gepusht). Prüfung
+   check_audio_modern 11/11 grün (frisches Profil je Szenario, Vollgas auf Asphalt km 5). Tunnel: Taps −10, Hall
+   Raum 0,96 / Anteil 0,22 / Hochpass 0,25 (Pumpen auf Kammresonanzen behoben). LÄUFT: Rennaufnahmen beider Profile
+   (tools/audio/record_race.sh → m1/AUE/race/, logs/race_<p>.out mit "==>" am Ende; ~3 h ab 11:53). Danach:
+   tools/race_timeline.py auf race_<p>.flac + .log, Hörproben (deliver/AUE), Tunnel vorher/nachher-MP3, Doku §17
+   (Entwurf m1/AUE/doc_17.md), Vertrag A-36 (m1/AUE/a36.md), Bericht deliver/AUE/bericht.md, Befunde der
+   unabhängigen Prüfung (Agent) einarbeiten, Tore (golden check, modern-check, run_tests, qc, render all inkl. audio).
+   Nach Neustart: Rennaufnahmen neu starten (Kommandos in m1/AUE/logs, siehe record_race.sh).
    Nach Neustart: queue_ablmp.sh (A/B, Vorher-Bilder für N6) neu starten (überspringt Fertiges).
    (alt) Nach Neustart: queue_r5.sh, gates2.sh und queue_ablmp.sh neu starten (L2, R4, ab_c1/c2 FERTIG) (setsid nohup bash …); sie überspringen Fertiges.
    Rückstau Modellarbeit (A-29) danach: Sportwagen-Bremsband/Mittelbremslicht, GT-Silber nachts, Limousine Dämmerung,

@@ -7,12 +7,13 @@ SC=$1; shift
 for v in "$@"; do
 	name=${v%%=*}; rest=${v#*=}
 	X=$S/xdg_exp/$name; rm -rf $X; U="$X/godot/app_userdata/Crossing Europe – A Racing Xperience"; mkdir -p "$U"
-	extra=""
+	extra="${EXTRA:-}"
 	case "$rest" in
 		ARGS:*) extra=${rest#ARGS:} ;;
 		*) [ -n "$rest" ] && echo "$rest" > "$U/game_config.json" ;;
 	esac
-	XDG_DATA_HOME=$X timeout 1200 nice -n 10 xvfb-run -a -s "-screen 0 640x360x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 320x180 --fixed-fps 60 --write-movie $S/rec/v_$name.avi -s res://tests/race/check_audio_modern.gd -- --graphics=arcade --sound=modern --audio-sync --only=$SC ${CARS:+--cars=$CARS} --out=$S/var/$name $extra > $S/logs/var_$name.log 2>&1
+	XDG_DATA_HOME=$X timeout 1200 nice -n 10 xvfb-run -a -s "-screen 0 640x360x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 64x36 --fixed-fps 60 --write-movie $S/rec/v_$name.avi -s ${SCRIPT:-res://tests/race/check_audio_modern.gd} -- --graphics=arcade --sound=modern --audio-sync --only=$SC ${CARS:+--cars=$CARS} --out=$S/var/$name $extra > $S/logs/var_$name.log 2>&1
+	rm -f $S/rec/v_$name.avi
 	echo "== $name: $(grep -E '^AUDIO-CHECK ' $S/logs/var_$name.log | cut -c1-260)"
 	grep -E "SCRIPT ERROR|Config: Overrides" $S/logs/var_$name.log | head -2
 done

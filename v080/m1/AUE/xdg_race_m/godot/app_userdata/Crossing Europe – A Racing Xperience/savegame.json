@@ -1,0 +1,24 @@
+{
+	"game_version": "0.7.0",
+	"race": {
+		"current_city": "kiel",
+		"fuel_l": -1.0,
+		"legacy_legs": 0,
+		"legs": [],
+		"race_id": "kiel_nuernberg",
+		"race_name": "Kiel – Nürnberg",
+		"route": [
+			"kiel"
+		],
+		"seed": 391260,
+		"start_hour": 8.0,
+		"time_scale": 0.0,
+		"total_time_s": 0.0,
+		"vehicle": "gran_turismo",
+		"version": 2,
+		"waypoint_index": 0,
+		"world_minutes": 480.0
+	},
+	"saved_at": "2026-11-28T11:53:21",
+	"version": 2
+}

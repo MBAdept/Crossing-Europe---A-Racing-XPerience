@@ -35,7 +35,7 @@ def segments(log_path, total_s):
     for line in open(log_path, encoding="utf-8", errors="replace"):
         if line.startswith("ZEIT "):
             p = line.split()
-            marks.append((float(p[1]), p[2] if len(p) > 2 else "?"))
+            marks.append((float(p[1]), p[2] if len(p) > 2 else "race"))   # no screen name = the race scene
     segs = []
     for i, (t, name) in enumerate(marks):
         t1 = marks[i + 1][0] if i + 1 < len(marks) else total_s

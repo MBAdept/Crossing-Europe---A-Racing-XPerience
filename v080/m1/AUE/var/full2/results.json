@@ -1,0 +1,173 @@
+{
+  "master_gain": 0.80000000228364,
+  "mix_rate": 48000.0,
+  "results": [
+    {
+      "end_kmh": 230.0,
+      "full_throttle_lufs": -15.4847558702941,
+      "idle_lufs": -23.7326822613993,
+      "name": "vollgas_kompakt",
+      "ok": true,
+      "short_term_max": -14.7729959487915,
+      "short_term_median": -15.3765172958374,
+      "speaker_full_throttle_lufs": -17.0318768534505,
+      "speaker_idle_lufs": -31.4057987388879,
+      "top_kmh": 230.0,
+      "top_road": [
+        "asphalt/asphalt open km 12.6",
+        "asphalt/asphalt open km 13.8",
+        "asphalt/asphalt open km 15.1"
+      ],
+      "top_speed_lufs": -14.680103209004
+    },
+    {
+      "end_kmh": 234.89949002676,
+      "full_throttle_lufs": -16.2884377863913,
+      "idle_lufs": -22.9279254668096,
+      "name": "vollgas_kombi",
+      "ok": true,
+      "short_term_max": -15.3746109008789,
+      "short_term_median": -16.1348896026611,
+      "speaker_full_throttle_lufs": -18.2999533608518,
+      "speaker_idle_lufs": -24.1928786873607,
+      "top_kmh": 235.0,
+      "top_road": [
+        "rumble/asphalt open km 11.0",
+        "asphalt/asphalt open km 12.3",
+        "asphalt/asphalt open km 13.6"
+      ],
+      "top_speed_lufs": -14.1332762583971
+    },
+    {
+      "end_kmh": 244.979040893733,
+      "full_throttle_lufs": -16.6885916672486,
+      "idle_lufs": -22.772207858261,
+      "name": "vollgas_limousine",
+      "ok": true,
+      "short_term_max": -15.5523490905762,
+      "short_term_median": -16.7925128936768,
+      "speaker_full_throttle_lufs": -17.0256839853715,
+      "speaker_idle_lufs": -31.4707248448324,
+      "top_kmh": 245.0,
+      "top_road": [
+        "asphalt/asphalt open km 11.9",
+        "asphalt/asphalt open km 13.3",
+        "asphalt/asphalt open km 14.6"
+      ],
+      "top_speed_lufs": -15.0681826465997
+    },
+    {
+      "end_kmh": 255.0,
+      "full_throttle_lufs": -15.5826296553897,
+      "idle_lufs": -22.51718939974,
+      "name": "vollgas_sportwagen",
+      "ok": true,
+      "short_term_max": -14.7690277099609,
+      "short_term_median": -15.4961605072021,
+      "speaker_full_throttle_lufs": -15.7096475154098,
+      "speaker_idle_lufs": -26.8718476811147,
+      "top_kmh": 255.0,
+      "top_road": [
+        "asphalt/asphalt open km 12.7",
+        "asphalt/asphalt open km 14.1",
+        "asphalt/asphalt open km 15.5"
+      ],
+      "top_speed_lufs": -14.4969575453143
+    },
+    {
+      "end_kmh": 269.925523630098,
+      "full_throttle_lufs": -15.7985916785513,
+      "idle_lufs": -22.9762788558799,
+      "name": "vollgas_gran_turismo",
+      "ok": true,
+      "short_term_max": -14.9578561782837,
+      "short_term_median": -15.5462617874146,
+      "speaker_full_throttle_lufs": -15.9624327651967,
+      "speaker_idle_lufs": -30.1782842966186,
+      "top_kmh": 270.0,
+      "top_road": [
+        "asphalt/asphalt open km 12.1",
+        "asphalt/asphalt open km 13.6",
+        "asphalt/asphalt open km 15.1"
+      ],
+      "top_speed_lufs": -14.5025480187897
+    },
+    {
+      "duck_after_stop_db": -0.00616269001201708,
+      "duck_full_throttle_db": -4.45103158381306,
+      "duck_idle_db": -0.000519831219687461,
+      "mix_full_throttle_lufs": -15.7027067324278,
+      "music_full_throttle_lufs": -24.2065851343757,
+      "music_pre_lufs": -14.2732240947805,
+      "name": "ducking",
+      "ok": true,
+      "stopped_s": 20.85
+    },
+    {
+      "balance_after_db": 5.62254209801336,
+      "balance_before_db": 10.8885057755073,
+      "doppler_corr": 0.516461367323461,
+      "doppler_ratio": 0.869744237983765,
+      "name": "vorbeifahrt_links",
+      "ok": true,
+      "t_pass": 3.38333333333333
+    },
+    {
+      "balance_after_db": -5.58960799121806,
+      "balance_before_db": -10.9211430316433,
+      "doppler_corr": 0.516602688964172,
+      "doppler_ratio": 0.869785357640491,
+      "name": "vorbeifahrt_rechts",
+      "ok": true,
+      "t_pass": 3.38333333333333
+    },
+    {
+      "name": "tunnelhall",
+      "ok": true,
+      "open_rt60_s": 0.069,
+      "tunnel_rt60_s": 0.975
+    },
+    {
+      "enter_s": 5.7,
+      "env_gain_db": [
+        2.27498245239258,
+        2.35636043548584,
+        2.21831202507019,
+        2.22541475296021,
+        2.35032939910889,
+        2.86017084121704,
+        3.53936839103699,
+        2.77031373977661
+      ],
+      "env_gain_spread_db": 1.3210563659668,
+      "inside_lufs": -19.1215305328369,
+      "inside_max": -18.1993637084961,
+      "lift_db": 3.46496677398682,
+      "limiter": {
+        "max_db": 0.357313148868972,
+        "share_1db": 0.0,
+        "share_3db": 0.0
+      },
+      "name": "tunnel_lautheit",
+      "ok": true,
+      "outside_lufs": -22.5864973068237
+    },
+    {
+      "collisions": 2,
+      "frames_outside_tunnel": 0,
+      "full_scale_samples": 0,
+      "limiter": {
+        "max_db": 1.95645299911917,
+        "share_1db": 0.0407407407407407,
+        "share_3db": 0.0
+      },
+      "lufs": -13.1284173867336,
+      "momentary_max": -11.7852163314819,
+      "name": "schlimmster_fall",
+      "ok": true,
+      "sample_peak_db": -1.99998981210201,
+      "true_peak_dbtp": -3.84244995037457,
+      "true_peak_dbtp_master1": -1.90424971500775
+    }
+  ]
+}
