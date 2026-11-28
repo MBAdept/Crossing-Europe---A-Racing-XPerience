@@ -15,8 +15,8 @@
 # line per file (ZEITLIMIT: the file ran into its time limit and gave no verdict – it counts as failed, but says it is
 # not a broken rule; FIX-M2, QA-M2-SYSTEM M2S-01). A file may raise its own limit with a line
 # "## render-check-timeout: <s>" and add options for Godot itself with a line "## render-check-godot: <options>"
-# ({tmp} = a temporary folder of this call, removed after the file; e.g. Movie Maker: --write-movie {tmp}/x.avi – a
-# later --resolution wins over the default). Exit code 1 if a file
+# ({tmp} = the folder render_check_tmp in XDG_DATA_HOME, emptied after every file; e.g. Movie Maker:
+# --write-movie {tmp}/x.avi). Exit code 1 if a file
 # failed, reported a script error or a shader that did not compile ("SHADER ERROR", "Shader compilation failed" –
 # such a material simply draws nothing), an instance the global shader buffer refused ("Too many instances using
 # shader instance variables" – it is drawn with another instance's values, RINT-B), or printed no check line at all.
@@ -77,7 +77,11 @@ run_file() {
 	own_args=$(grep -m1 -E '^## render-check-godot: ' "$file" | sed 's/^## render-check-godot: //')
 	if [ -n "$own_args" ]; then
 		mkdir -p "$XDG_DATA_HOME/render_check_tmp"
-		read -r -a extra <<<"${own_args//\{tmp\}/$XDG_DATA_HOME/render_check_tmp}"
+		local words=() w
+		read -r -a words <<<"$own_args"   # split the header first, then put the folder in: a path with spaces stays one word
+		for w in "${words[@]}"; do
+			extra+=("${w//\{tmp\}/$XDG_DATA_HOME/render_check_tmp}")
+		done
 	fi
 	nice -n 10 timeout "$limit" xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver opengl3 \
 		--audio-driver Dummy --resolution 1280x720 --fixed-fps 60 "${extra[@]}" -s "res://$file" -- "$@" >"$LOG" 2>&1

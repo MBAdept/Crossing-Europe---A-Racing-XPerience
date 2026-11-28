@@ -318,6 +318,9 @@ func set_vehicle(id: String) -> void:
 	_stopped_frame = -1
 	if feed != null:
 		feed.set_vehicle_width(float(ConfigLoader.lookup(ctx.cfg, "vehicles.types.%s.width_m" % id, 1.85)))
+	if mix != null and mix.vehicle != id:   # the car group's trim (audio.modern.car_trim_db) follows the car
+		mix.vehicle = id
+		apply_volumes(_sfx_volume, _music_volume)
 	for m in modules:
 		m.set_vehicle(id)
 

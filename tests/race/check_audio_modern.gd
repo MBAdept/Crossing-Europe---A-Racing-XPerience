@@ -1,6 +1,6 @@
 extends SceneTree
 ## render-check-timeout: 3600
-## render-check-godot: --write-movie {tmp}/check_audio_modern.avi --resolution 320x180
+## render-check-godot: --write-movie {tmp}/check_audio_modern.avi
 ## Movie-Maker scenarios of the Modern sound in the real race scene (package AU-E, contract wave 7; loudness plan of
 ## docs/audio-modern.md §6, results in §17). Movie Maker mixes the sound in the main thread, exactly mix_rate/fps frames
 ## per picture, so every run records the same samples: the checks are exact, not statistical. Needs a real renderer
@@ -8,14 +8,16 @@ extends SceneTree
 ## thread (--audio-sync). The sound does not read the renderer (contract Rule 4), so the cheap Arcade picture drives
 ## the Modern sound (--graphics=arcade --sound=modern):
 ##   xvfb-run -a -s "-screen 0 640x360x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy \
-##       --resolution 320x180 --fixed-fps 60 --write-movie /tmp/x.avi -s res://tests/race/check_audio_modern.gd -- \
+##       --fixed-fps 60 --write-movie /tmp/x.avi -s res://tests/race/check_audio_modern.gd -- \
 ##       --graphics=arcade --sound=modern --audio-sync [--only=vollgas,ducking,…] [--cars=kompakt,…] [--out=/abs/dir]
-## or simply `tools/run_render_checks.sh audio`.
+## or simply `tools/run_render_checks.sh audio`. Movie Maker's own video is always the game's 1280×720 (about 0.7 GB for
+## the whole run; the runner writes it into a temporary folder and removes it) – only its clock is used.
 ## Scenarios (each prints "AUDIO-CHECK <name> OK|FEHLER <values>"; at the end "AUDIO-CHECKS OK|FEHLER"):
-##   vollgas_<car>     Kiel – Hamburg km 5 (asphalt), standing 3 s, then full throttle through the gears for 16 s, no music:
-##                     integrated loudness of the full-throttle part −16 ± 1.5 LUFS (plan "Vollgas"); then held at
-##                     the car's top speed for TOP_S: audio.modern.loudness.top_speed_lufs ± top_speed_tol_db (plan
-##                     "Höchsttempo", −15 ± 1); reported: short-term max/median, idle. Small speaker (Deck): the same sound through a 4th-order
+##   vollgas_<car>     Kiel – Hamburg km 5 (asphalt), standing 3 s, then full throttle through the gears for FULL_S, no
+##                     music: integrated loudness of the full-throttle part −16 ± 1.5 LUFS (plan "Vollgas"); then, from
+##                     km TOP_KM, at the car's top speed for TOP_S: audio.modern.loudness.top_speed_lufs ±
+##                     top_speed_tol_db (plan "Höchsttempo", −15 ± 1); both wheels on asphalt all the time; reported:
+##                     short-term max/median, idle. Small speaker (Deck): the same sound through a 4th-order
 ##                     high-pass at 180 Hz – full throttle loses at most SPEAKER_MAX_LOSS_DB, idle stays above
 ##                     SPEAKER_IDLE_MIN_LUFS.
 ##   ducking           race music on: idle 6 s, full throttle 8 s, off the throttle 5 s, braking to a standstill and
@@ -46,8 +48,10 @@ const Meter := preload("res://tests/race/audio_meter.gd")
 const CARS: Array[String] = ["kompakt", "kombi", "limousine", "sportwagen", "gran_turismo"]
 const FULL_THROTTLE_LUFS := -16.0
 const FULL_THROTTLE_TOL_DB := 1.5
-const TOP_S := 6.0                ## seconds at top speed after the full-throttle run
-const VOLLGAS_KM := 5.0            ## start of the full-throttle scenarios (asphalt to km 25 of Kiel – Hamburg)
+const FULL_S := 11.0               ## seconds of full throttle (from 0 to about 190 km/h, before the curve at km 9.4)
+const TOP_S := 7.0                 ## seconds at top speed (measured from the second one)
+const VOLLGAS_KM := 5.0            ## start of the full-throttle part (asphalt to km 25 of Kiel – Hamburg)
+const TOP_KM := 11.5               ## start of the top-speed part (behind the curve, asphalt)
 const SPEAKER_HZ := 180.0
 const SPEAKER_MAX_LOSS_DB := 6.0
 const SPEAKER_IDLE_MIN_LUFS := -40.0
@@ -133,7 +137,8 @@ func _wants(scenario: String) -> bool:
 	if only == "":
 		return true
 	for o: String in only.split(",", false):
-		if scenario.begins_with(o):
+		# "vollgas" picks every car, "vorbeifahrt_links" the group's one scenario (the group asks with its prefix)
+		if scenario.begins_with(o) or o.begins_with(scenario):
 			return true
 	return false
 
@@ -314,6 +319,11 @@ func _cam_z() -> float:
 	return float(_sc.get("pos_z")) - float((_sc.get("proj") as Object).get("cam_distance"))
 
 
+## Where the traffic sound hears from: the camera plus audio.traffic_listener_ahead_m (TrafficAudio).
+func _listener_z() -> float:
+	return _cam_z() + float(ConfigLoader.lookup(ConfigLoader.load_merged(), "audio.traffic_listener_ahead_m", 3.0))
+
+
 # --- verdicts -----------------------------------------------------------------------------------------------------
 
 func _verdict(check_name: String, ok: bool, values: Dictionary, text: String) -> void:
@@ -370,8 +380,9 @@ func _run() -> void:
 			await _vollgas(car)
 	if _wants("ducking"):
 		await _ducking()
-	if _wants("vorbeifahrt"):
+	if _wants("vorbeifahrt_links"):
 		await _passby(0, "vorbeifahrt_links")
+	if _wants("vorbeifahrt_rechts"):
 		await _passby(2, "vorbeifahrt_rechts")
 	if _wants("tunnelhall"):
 		await _tunnel_rt()
@@ -384,32 +395,38 @@ func _run() -> void:
 		var f := FileAccess.open(_out.path_join("results.json"), FileAccess.WRITE)
 		f.store_string(JSON.stringify({"mix_rate": _rate, "master_gain": _master_gain, "results": _results}, "  "))
 		f.close()
+	if _results.is_empty():   # an --only that names nothing must not pass
+		_verdict("aufbau", false, {}, "kein Szenario gelaufen (--only=%s)" % CliArgs.get_string("only", ""))
 	print("AUDIO-CHECKS %s  (%d fehlgeschlagen, %d Szenarien)" % ["OK" if _failed == 0 else "FEHLER", _failed, _results.size()])
 	quit(0 if _failed == 0 else 1)
 
 
-## Full throttle through the gears from a standstill, then flat out at top speed (Kiel – Hamburg from km 5: open
-## motorway on asphalt up to km 25 – the plan's reference; the concrete sections from km 25 on are louder by design,
-## AU-C1 – no music).
+## Full throttle through the gears from a standstill (Kiel – Hamburg from km 5: open motorway on asphalt up to km 25 –
+## the plan's reference; the concrete sections from km 25 on are louder by design, AU-C1 – no music), then, started
+## anew behind the curve at km 9.4 (the stronger cars reach it at 205 km/h and the autopilot's steering cannot hold
+## them in the lane flat out – they would run onto the shoulder), flat out at the car's top speed.
 func _vollgas(car: String) -> void:
 	await _start("kiel_hamburg", "kiel", VOLLGAS_KM, car)
 	var t_go := 3.0
-	var t_end := t_go + 16.0
+	var t_end := t_go + FULL_S
+	var trace := func(tag: String, t: float) -> void:
+		if CliArgs.has("voice-trace"):
+			var vv: Object = _sc.get("vehicle")
+			var fs0: Dictionary = _am().get("_modern").get("feed").call("state")
+			print("VOLLGAS %s %s t %.0f kmh %.0f x %.2f %s/%s km %.2f" % [car, tag, t, float(vv.get("speed")), float(vv.get("x")),
+				fs0.get("surface_l"), fs0.get("surface_r"), float(_sc.get("pos_km"))])
+	var off_road := [0]
 	_on_physics = func(f: int) -> void:
 		var t := f / 60.0
 		_pilot.throttle = 1.0 if t >= t_go else 0.0
 		_pilot.brake = 0.0 if t >= t_go else 1.0
-		if t >= t_end:   # then held at the car's top speed, flat out (plan "Höchsttempo")
-			var v: Object = _sc.get("vehicle")
-			v.set("speed", float(v.get("vmax_effective")))
+		if f % 60 == 0:
+			trace.call("voll", t)
+		var fs1: Dictionary = _am().get("_modern").get("feed").call("state")
+		if t > t_go and (str(fs1.get("surface_l")) != "asphalt" or str(fs1.get("surface_r")) != "asphalt"):
+			off_road[0] += 1
 	await _until(t_end)
 	var kmh := float((_sc.get("vehicle") as Object).get("speed"))
-	var surf: Array = []
-	for k in 3:   # the road under the top-speed part (concrete is louder than asphalt by design, AU-C1)
-		await _until(t_end + (k + 1) * TOP_S / 3.0)
-		var fs: Dictionary = _am().get("_modern").get("feed").call("state")
-		surf.append("%s/%s %s km %.1f" % [fs.get("surface_l"), fs.get("surface_r"), fs.get("zone"), float(_sc.get("pos_km"))])
-	var vmax := float((_sc.get("vehicle") as Object).get("speed"))
 	await _stop()
 	var g := _master_gain
 	var l := _scaled(_ch("master", "l"), g)
@@ -423,19 +440,38 @@ func _vollgas(car: String) -> void:
 	var ch := Meter.power_sum(Meter.k_weight(hl, _rate), Meter.k_weight(hr, _rate))
 	var ft_hp := Meter.integrated(ch, _rate, t_go + 1.0, t_end)
 	var idle_hp := Meter.integrated(ch, _rate, 0.5, t_go)
-	var top := Meter.integrated(c, _rate, t_end + 1.0, t_end + TOP_S)
+	_write_wav("vollgas_" + car, "master", g)
+	# top speed: from km TOP_KM at the car's top speed, flat out
+	await _start("kiel_hamburg", "kiel", TOP_KM, car)
+	var off_top := [0]
+	_on_physics = func(f: int) -> void:
+		var v: Object = _sc.get("vehicle")
+		v.set("speed", float(v.get("vmax_effective")))
+		_pilot.throttle = 1.0
+		_pilot.brake = 0.0
+		if f % 60 == 0:
+			trace.call("top", f / 60.0)
+		var fs2: Dictionary = _am().get("_modern").get("feed").call("state")
+		if f > 30 and (str(fs2.get("surface_l")) != "asphalt" or str(fs2.get("surface_r")) != "asphalt"):
+			off_top[0] += 1
+	await _until(TOP_S)
+	var vmax := float((_sc.get("vehicle") as Object).get("speed"))
+	await _stop()
+	var ct := Meter.power_sum(Meter.k_weight(_scaled(_ch("master", "l"), g), _rate), Meter.k_weight(_scaled(_ch("master", "r"), g), _rate))
+	var top := Meter.integrated(ct, _rate, 1.0, TOP_S)
+	_write_wav("hoechsttempo_" + car, "master", g)
 	var top_plan := float(ConfigLoader.lookup(ConfigLoader.load_merged(), "audio.modern.loudness.top_speed_lufs", -15.0))
 	var top_tol := float(ConfigLoader.lookup(ConfigLoader.load_merged(), "audio.modern.loudness.top_speed_tol_db", 1.0))
 	var ok_level := absf(ft - FULL_THROTTLE_LUFS) <= FULL_THROTTLE_TOL_DB and absf(top - top_plan) <= top_tol
 	var ok_speaker := ft - ft_hp <= SPEAKER_MAX_LOSS_DB and idle_hp >= SPEAKER_IDLE_MIN_LUFS
+	var ok_road: bool = int(off_road[0]) == 0 and int(off_top[0]) == 0   # both wheels on the paving all the time
 	var values := {"full_throttle_lufs": ft, "short_term_max": Meter.max_of(st), "short_term_median": Meter.median_of(st),
 		"idle_lufs": idle, "speaker_full_throttle_lufs": ft_hp, "speaker_idle_lufs": idle_hp, "end_kmh": kmh,
-		"top_speed_lufs": top, "top_kmh": vmax, "top_road": surf}
-	_write_wav("vollgas_" + car, "master", g)
-	_verdict("vollgas_" + car, ok_level and ok_speaker, values,
-		"Vollgas %.1f LUFS (Plan %.0f ± %.1f; Kurzzeit höchstens %.1f, Median %.1f), %.0f km/h nach 16 s; Höchsttempo %.0f km/h %.1f LUFS (Plan %.0f ± %.0f; Fahrbahn %s); Stand %.1f LUFS; kleiner Lautsprecher (Hochpass %.0f Hz): Vollgas %.1f LUFS (−%.1f dB, höchstens −%.0f), Stand %.1f LUFS (mindestens %.0f)" % [
-			ft, FULL_THROTTLE_LUFS, FULL_THROTTLE_TOL_DB, values["short_term_max"], values["short_term_median"], kmh, vmax, top, top_plan, top_tol, ", ".join(surf),
-			idle, SPEAKER_HZ, ft_hp, ft - ft_hp, SPEAKER_MAX_LOSS_DB, idle_hp, SPEAKER_IDLE_MIN_LUFS])
+		"top_speed_lufs": top, "top_kmh": vmax, "frames_off_asphalt": [off_road[0], off_top[0]]}
+	_verdict("vollgas_" + car, ok_level and ok_speaker and ok_road, values,
+		"Vollgas %.1f LUFS (Plan %.0f ± %.1f; Kurzzeit höchstens %.1f, Median %.1f), %.0f km/h nach %.0f s; Höchsttempo %.0f km/h %.1f LUFS (Plan %.0f ± %.0f); Bilder neben dem Asphalt %d / %d (0); Stand %.1f LUFS; kleiner Lautsprecher (Hochpass %.0f Hz): Vollgas %.1f LUFS (−%.1f dB, höchstens −%.0f), Stand %.1f LUFS (mindestens %.0f)" % [
+			ft, FULL_THROTTLE_LUFS, FULL_THROTTLE_TOL_DB, values["short_term_max"], values["short_term_median"], kmh, FULL_S, vmax, top, top_plan, top_tol,
+			int(off_road[0]), int(off_top[0]), idle, SPEAKER_HZ, ft_hp, ft - ft_hp, SPEAKER_MAX_LOSS_DB, idle_hp, SPEAKER_IDLE_MIN_LUFS])
 
 
 static func _scaled(x: PackedFloat32Array, g: float) -> PackedFloat32Array:
@@ -474,7 +510,9 @@ func _ducking() -> void:
 	var duck_ft := _duck(pre_c, post_c, t_ft + 1.5, t_off)
 	var duck_idle := _duck(pre_c, post_c, 3.0, t_ft)
 	var stopped := stop_t[0] as float
-	var duck_after := _duck(pre_c, post_c, stopped + RECOVER_S, t_end) if stopped > 0.0 else -99.0
+	# one second right after RECOVER_S, not the average up to the end (a duck held for seconds would hide in it)
+	var duck_after := _duck(pre_c, post_c, stopped + RECOVER_S, stopped + RECOVER_S + 1.0) \
+		if stopped > 0.0 and stopped + RECOVER_S + 1.0 <= t_end else -99.0
 	# loudness of the music as it reaches the output: after its fader, its bus volume and the Master fader (the sum
 	# compressor works on the whole mix and is left out – a few tenths at most)
 	var music_ft := Meter.integrated(post_c, _rate, t_ft + 1.5, t_off) + mus_gain_db + linear_to_db(_master_gain)
@@ -538,7 +576,7 @@ func _passby(lane: int, check_name: String) -> void:
 	_on_physics = func(f: int) -> void:
 		(car as TrafficSystem.Car).speed = 105.0
 		(_sc.get("vehicle") as Object).set("speed", 150.0)
-		rel.append([f / 60.0, (car as TrafficSystem.Car).z - _cam_z()])
+		rel.append([f / 60.0, (car as TrafficSystem.Car).z - _listener_z()])
 		if CliArgs.has("voice-trace"):
 			var tm: Object = _am().get("_modern").get("traffic").get("model")
 			var vs: Array = (tm.call("state") as Dictionary)["voices"]
@@ -561,7 +599,8 @@ func _passby(lane: int, check_name: String) -> void:
 	if ok:
 		bal_before = Meter.balance_db(l, r, _s(t_pass - 1.5), _s(t_pass - 0.3))
 		bal_after = Meter.balance_db(l, r, _s(t_pass + 0.3), _s(t_pass + 1.5))
-		# 0.5-s windows 0.7 s before and after the pass (the car 9–15 m away, nearly along the road): long enough to
+		# 0.5-s windows 0.7 s before and after the pass at the listener (the car about 9–15 m from it, nearly along the
+		# road): long enough to
 		# resolve the engine's low orders (around 60 Hz) – a 0.17-s window followed the loop's firing pattern, not
 		# the pitch, and gave 1.09 on one side
 		var n := _s(0.5)
@@ -612,13 +651,27 @@ func _tunnel_rt() -> void:
 			if absf(l[i]) + absf(r[i]) > absf(l[best]) + absf(r[best]):
 				best = i
 		var curve := Meter.schroeder_db(l, r, best, _s(3.0), _rate)
-		rts[place] = {"rt60": Meter.rt60(curve), "tunnel_flag": tunnel_now}
+		# the middle band 250 Hz – 1 kHz too: a broadband burst can keep its T20 while the reverb has lost the band
+		# where an engine's body lies
+		var bl := Meter.bandpass(l, _rate, 250.0, 1000.0)
+		var br := Meter.bandpass(r, _rate, 250.0, 1000.0)
+		var mid := Meter.schroeder_db(bl, br, best, _s(3.0), _rate)
+		var peak := Meter.sample_peak(l, r, i0, i0 + _s(0.1))
+		rts[place] = {"rt60": Meter.rt60(curve), "rt60_mid": Meter.rt60(mid), "tunnel_flag": tunnel_now, "burst_db": Meter.db(peak)}
 		_write_wav("tunnelhall_" + place, "env", 1.0)
-	var rt_t := float((rts["tunnel"] as Dictionary)["rt60"])
-	var rt_o := float((rts["open"] as Dictionary)["rt60"])
-	var ok := bool((rts["tunnel"] as Dictionary)["tunnel_flag"]) and rt_t >= TUNNEL_RT_MIN and rt_t <= TUNNEL_RT_MAX and rt_o <= OPEN_RT_MAX
-	_verdict("tunnelhall", ok, {"tunnel_rt60_s": rt_t, "open_rt60_s": rt_o},
-		"Nachhallzeit (T20) im Elbtunnel %.2f s (Band %.1f–%.1f s), auf freier Strecke %.2f s (höchstens %.1f s)" % [rt_t, TUNNEL_RT_MIN, TUNNEL_RT_MAX, rt_o, OPEN_RT_MAX])
+	var tun: Dictionary = rts["tunnel"]
+	var opn: Dictionary = rts["open"]
+	var rt_t := float(tun["rt60"])
+	var rt_m := float(tun["rt60_mid"])
+	var rt_o := float(opn["rt60"])
+	# the burst must have arrived in both places (−1 = no decay found would otherwise pass in the open)
+	var heard := float(tun["burst_db"]) > -40.0 and float(opn["burst_db"]) > -40.0
+	var ok: bool = heard and bool(tun["tunnel_flag"]) and rt_t >= TUNNEL_RT_MIN and rt_t <= TUNNEL_RT_MAX \
+		and rt_m >= TUNNEL_RT_MIN and rt_m <= TUNNEL_RT_MAX and rt_o >= 0.0 and rt_o <= OPEN_RT_MAX
+	_verdict("tunnelhall", ok, {"tunnel_rt60_s": rt_t, "tunnel_rt60_mid_s": rt_m, "open_rt60_s": rt_o,
+		"burst_db": [tun["burst_db"], opn["burst_db"]]},
+		"Nachhallzeit (T20) im Elbtunnel %.2f s, im Mittenband 250 Hz–1 kHz %.2f s (beide %.1f–%.1f s), auf freier Strecke %.2f s (höchstens %.1f s); Rauschstoß %.0f / %.0f dBFS" % [
+			rt_t, rt_m, TUNNEL_RT_MIN, TUNNEL_RT_MAX, rt_o, OPEN_RT_MAX, float(tun["burst_db"]), float(opn["burst_db"])])
 
 
 ## The same steady drive before and in the Gotthard road tunnel: how much louder the tunnel makes the whole mix, and
@@ -738,11 +791,18 @@ func _worst() -> void:
 	var lufs := Meter.integrated(c, _rate, 0.5, 14.0)
 	var mom := Meter.max_of(Meter.series(c, _rate, 0.5, 14.0, 0.4, 0.1))
 	var gr := _limiter_gr(0.5, 14.0)
+	# the Modern chain alone (the end of MMaster, before the shared Arcade limiter on Master caps everything at
+	# −0.8 dBFS): its true peak against the plan's −1 dBTP – at the output the Arcade limiter would hide a failing
+	# Modern limiter
+	var ml := _ch("post_limiter", "l")
+	var mr := _ch("post_limiter", "r")
+	var mtp := Meter.db(float(Meter.true_peak(ml, mr, 0, ml.size(), 6.0)["true_peak"]))
+	var plan_tp := float(ConfigLoader.lookup(ConfigLoader.load_merged(), "audio.modern.loudness.true_peak_dbtp", -1.0))
 	var collisions := int(events.get("collision", 0)) - _collisions_before
-	var ok: bool = tp1 <= WORST_TP_DBTP and fs == 0 and collisions >= 2 and int(outside[0]) == 0
+	var ok: bool = tp1 <= WORST_TP_DBTP and mtp <= plan_tp and fs == 0 and collisions >= 2 and int(outside[0]) == 0
 	_write_wav("schlimmster_fall", "master", _master_gain)
 	_verdict("schlimmster_fall", ok, {"true_peak_dbtp_master1": tp1, "true_peak_dbtp": tp_std, "sample_peak_db": Meter.db(float(tp["sample_peak"])),
 		"full_scale_samples": fs, "lufs": lufs, "momentary_max": mom, "collisions": collisions, "frames_outside_tunnel": outside[0],
-		"limiter": gr},
-		"True Peak %.2f dBTP bei Gesamtlautstärke 1,0 (höchstens %.1f), %.2f dBTP mit der Einstellung; %d Abtastwerte auf Vollaussteuerung; %.1f LUFS, momentan höchstens %.1f; Begrenzer höchstens %.1f dB, %.0f %% der Zeit über 1 dB, %.0f %% über 3 dB; %d Zusammenstöße (mindestens 2); %d Bilder mit der Kamera außerhalb des Tunnels (0)" % [
-			tp1, WORST_TP_DBTP, tp_std, fs, lufs, mom, float(gr["max_db"]), 100.0 * float(gr["share_1db"]), 100.0 * float(gr["share_3db"]), collisions, outside[0]])
+		"limiter": gr, "modern_chain_true_peak_dbtp": mtp},
+		"True Peak %.2f dBTP bei Gesamtlautstärke 1,0 (höchstens %.1f), %.2f dBTP mit der Einstellung; am Ende der Modern-Kette (vor dem Arcade-Begrenzer) %.2f dBTP (Plan höchstens %.1f); %d Abtastwerte auf Vollaussteuerung; %.1f LUFS, momentan höchstens %.1f; Begrenzer höchstens %.1f dB, %.0f %% der Zeit über 1 dB, %.0f %% über 3 dB; %d Zusammenstöße (mindestens 2); %d Bilder mit der Kamera außerhalb des Tunnels (0)" % [
+			tp1, WORST_TP_DBTP, tp_std, mtp, plan_tp, fs, lufs, mom, float(gr["max_db"]), 100.0 * float(gr["share_1db"]), 100.0 * float(gr["share_3db"]), collisions, outside[0]])

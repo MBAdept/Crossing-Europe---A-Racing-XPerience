@@ -444,6 +444,12 @@
 			"layers": {"enabled": true, "level_db": 0.0, "turbo_db": 0.0, "driveline_db": 0.0, "shots_db": 0.0},
 			"loudness": {"full_throttle_lufs": -16.0, "cruise_lufs": -21.0, "idle_lufs": -24.0, "top_speed_lufs": -15.0, "top_speed_tol_db": 1.0, "music_under_car_db": 8.0, "menu_music_lufs": -20.0, "master_lufs": -14.0, "true_peak_dbtp": -1.0},
 			"levels": {"MMaster": 0.0, "MMusic": 0.0, "MSfx": 0.0, "MUI": 0.0, "MEnv": 0.0, "MCar": 0.0, "MEngine": 0.0, "MEngineFx": 0.0, "MRoad": 0.0, "MWind": 0.0, "MImpact": 0.0, "MWorld": 0.0, "MSiren": 0.0, "MAmb": 0.0},
+			"car_trim_db": {
+			  "_doc": "AU-E: Pegel der Autogruppe MCar je Auto (dB) – die Motorbänke bringen ihren Pegel mit; ein Auto, das an einem Rand der Planzeilen Vollgas (-16 ± 1,5) und Höchsttempo (-15 ± 1) liegt, wird als Ganzes nachgestellt (tests/race/check_audio_modern.gd).",
+			  "gran_turismo": -0.5,
+			  "kombi": -0.3,
+			  "limousine": 0.3
+			},
 			"glue": {"enabled": true, "threshold_db": -9.0, "ratio": 2.0, "attack_ms": 30.0, "release_ms": 300.0, "gain_db": 0.0},
 			"limiter": {"enabled": true, "ceiling_db": -2.0, "release_s": 0.12, "pre_gain_db": 0.0},
 			"duck": {"bus": "MMusic", "from_lufs": -23.0, "to_lufs": -17.0, "depth_db": 4.5, "attack_s": 0.05, "release_s": 0.45, "pace_cruise": 0.55},

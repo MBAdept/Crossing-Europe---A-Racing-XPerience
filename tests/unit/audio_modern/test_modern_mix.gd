@@ -41,6 +41,24 @@ func test_static_levels_follow_plan_and_settings() -> void:
 	assert_true(mix.static_mute("MSfx"), "Effekte 0 = stumm")
 
 
+## AU-E: the trim of the car group per vehicle (audio.modern.car_trim_db) lies on MCar only and follows the car.
+func test_car_trim_follows_the_vehicle() -> void:
+	var mix := _mix({"levels": {"MCar": 1.5}, "car_trim_db": {"gran_turismo": -0.5, "limousine": 0.3, "_doc": "x"}})
+	assert_near(mix.static_db("MCar"), 1.5, 1.0e-6, "ohne Auto kein Ausgleich")
+	mix.vehicle = "gran_turismo"
+	assert_near(mix.static_db("MCar"), 1.0, 1.0e-6, "Gran Turismo −0,5 dB")
+	assert_near(mix.static_db("MEngine"), 0.0, 1.0e-6, "nur die Autogruppe, nicht ihre Teile")
+	assert_near(mix.static_db("MWorld"), 0.0, 1.0e-6, "der Verkehr bleibt")
+	mix.vehicle = "limousine"
+	assert_near(mix.static_db("MCar"), 1.8, 1.0e-6, "Limousine +0,3 dB")
+	mix.vehicle = "kompakt"
+	assert_near(mix.static_db("MCar"), 1.5, 1.0e-6, "ein Auto ohne Eintrag: 0 dB")
+	# the shipped configuration keeps every trim small (the banks bring their level, AU-B)
+	var shipped := _mix()
+	for k: String in shipped.car_trim_db:
+		assert_true(absf(float(shipped.car_trim_db[k])) <= 1.0, "Ausgleich %s höchstens 1 dB" % k)
+
+
 ## The key of the ducking: the loudness the plan gives the car in its driving state.
 func test_car_loudness_after_the_plan() -> void:
 	var mix := _mix({"loudness": {"idle_lufs": -24.0, "cruise_lufs": -21.0, "full_throttle_lufs": -16.0}, "duck": {"pace_cruise": 0.5}})

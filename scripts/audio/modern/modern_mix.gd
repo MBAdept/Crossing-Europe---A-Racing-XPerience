@@ -45,6 +45,12 @@ class Snapshot:
 
 
 var levels: Dictionary = DEFAULT_LEVELS.duplicate()
+## Level of the car group (MCar: engine, its layers, tyres, wind) per vehicle id in dB (audio.modern.car_trim_db, AU-E):
+## the engine banks bring their own level (AU-B), and the plan's rows "Vollgas" (−16 ± 1.5) and "Höchsttempo"
+## (−15 ± 1) are measured per car in the game (tests/race/check_audio_modern.gd) – a car that leans to one edge of a
+## row is trimmed as a whole, so the relations of AU-R (wind and tyres under the engine) stay.
+var car_trim_db: Dictionary = {}
+var vehicle := ""                    ## the car whose trim is in force (ModernAudio.set_vehicle)
 var loudness: Dictionary = {}        ## the plan's targets (LUFS / dB) as documented data for tests and tools
 var context_db: Dictionary = {}      ## music context -> dB (player level of the MusicDirector)
 var sfx_volume := 1.0
@@ -70,6 +76,12 @@ func setup(modern: Dictionary) -> void:
 		for k: String in lv:
 			if not k.begins_with("_"):
 				levels[k] = float(lv[k])
+	car_trim_db = {}
+	var ct: Variant = modern.get("car_trim_db", {})
+	if ct is Dictionary:
+		for k: String in ct:
+			if not k.begins_with("_"):
+				car_trim_db[k] = clampf(float(ct[k]), -6.0, 6.0)
 	var ld: Variant = modern.get("loudness", {})
 	loudness = (ld as Dictionary).duplicate() if ld is Dictionary else {}
 	var music: Variant = modern.get("music", {})
@@ -116,9 +128,12 @@ func set_volumes(sfx: float, music: float) -> void:
 	music_volume = clampf(music, 0.0, 1.0)
 
 
-## Static level of a bus in dB: plan level plus the volume setting on the two group buses.
+## Static level of a bus in dB: plan level plus the volume setting on the two group buses, plus the trim of the car in
+## force on MCar.
 func static_db(bus: String) -> float:
 	var db := float(levels.get(bus, 0.0))
+	if bus == "MCar":
+		db += float(car_trim_db.get(vehicle, 0.0))
 	if bus == "MSfx":
 		db += linear_to_db(maxf(sfx_volume, 0.0001))
 	elif bus == "MMusic":

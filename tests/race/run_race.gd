@@ -70,6 +70,8 @@ func _process(delta: float) -> bool:
 		if CliArgs.has("timeline"):
 			print("ZEIT %.3f %s" % [_game_t, scr_now])
 	var args := CliArgs.all()
+	if _state == "start" and _game_t - _screen_since < _dwell:
+		return false   # --dwell: the first screen (title, its music) stays as long as every other one
 	match _state:
 		"start":
 			_gf.call("new_race")

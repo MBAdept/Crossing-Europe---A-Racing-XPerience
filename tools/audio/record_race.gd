@@ -18,14 +18,17 @@ func _initialize() -> void:
 		print("FEHLER: --record-wav=<datei.wav> fehlt")
 		quit(2)
 		return
-	_cap = AudioEffectCapture.new()
-	_cap.buffer_length = 1.0
-	AudioServer.add_bus_effect(0, _cap)
 	_wav = FileAccess.open(path, FileAccess.WRITE)
 	_wav.store_buffer(_header(0))
 
 
 func _process(delta: float) -> bool:
+	if _cap == null and _wav != null:
+		# added in the first frame, not in _initialize(): the autoloads' _ready() runs after _initialize(), and the
+		# AudioManager puts its limiter on Master there – the capture must sit behind it (what reaches the speakers)
+		_cap = AudioEffectCapture.new()
+		_cap.buffer_length = 1.0
+		AudioServer.add_bus_effect(0, _cap)
 	_drain()
 	return super._process(delta)
 

@@ -131,7 +131,11 @@ func test_env_valley_echo_and_tunnel() -> void:
 		env.update(cam_in)
 	assert_eq(env.zone, "tunnel", "Kamera im Tunnel")
 	assert_true(env.blend() > 0.9, "Tunnelhall nach 1 s (%.2f)" % env.blend())
-	assert_true(rev.wet > 0.25, "Hallanteil im Tunnel")
+	# the reverb reaches the tunnel's values (a fixed number here broke with the tuning of AU-E: 0.3 → 0.22)
+	var tp: Dictionary = env.presets["tunnel"]
+	assert_true(rev.wet > 0.9 * float(tp["wet"]) and rev.wet > 3.0 * float(env.presets["open"]["wet"]),
+		"Hallanteil im Tunnel (%.3f, Voreinstellung %.3f)" % [rev.wet, float(tp["wet"])])
+	assert_true(rev.room_size > 0.9 * float(tp["room"]), "Raum im Tunnel (%.2f)" % rev.room_size)
 	_done(m)
 
 

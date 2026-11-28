@@ -17,7 +17,8 @@ extends RefCounted
 ##              shifts every partial by the same ratio.
 ##   decay      Schroeder backward integration of the squared signal and the reverberation time from the slope
 ##              between −5 and −25 dB (T20 × 3).
-##   filters    a 4th-order Butterworth high-pass (two biquads) for the small-speaker check.
+##   filters    a 4th-order Butterworth high-pass (two biquads) for the small-speaker check, a band-pass for the
+##              reverberation time in the middle band.
 
 const SILENCE_DB := -120.0
 const TP_TAPS := 12        ## taps per side and phase (qc_lib._TP_TAPS)
@@ -73,6 +74,18 @@ static func highpass_coeffs(rate: float, f0: float, q: float) -> PackedFloat64Ar
 	var k := tan(PI * f0 / rate)
 	var a0 := 1.0 + k / q + k * k
 	return PackedFloat64Array([1.0 / a0, -2.0 / a0, 1.0 / a0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0])
+
+
+## 2nd-order low-pass (bilinear with prewarping): H(s) = 1 / (s² + s/Q + 1) at f0.
+static func lowpass_coeffs(rate: float, f0: float, q: float) -> PackedFloat64Array:
+	var k := tan(PI * f0 / rate)
+	var a0 := 1.0 + k / q + k * k
+	return PackedFloat64Array([k * k / a0, 2.0 * k * k / a0, k * k / a0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0])
+
+
+## Band from f_lo to f_hi (2nd-order Butterworth high-pass and low-pass in series).
+static func bandpass(x: PackedFloat32Array, rate: float, f_lo: float, f_hi: float) -> PackedFloat32Array:
+	return biquad(biquad(x, highpass_coeffs(rate, f_lo, 0.7071067811865476)), lowpass_coeffs(rate, f_hi, 0.7071067811865476))
 
 
 static func k_weight(x: PackedFloat32Array, rate: float) -> PackedFloat32Array:
@@ -386,7 +399,8 @@ static func spectrum_ratio(a: PackedFloat32Array, b: PackedFloat32Array, steps_p
 
 # --- decay --------------------------------------------------------------------------------------------------------
 
-## Schroeder decay of the mono sum from i0 on (n samples): the energy that is still to come at every 1-ms step, in dB
+## Schroeder decay of both channels' energy (l² + r² – a mono sum would weaken a decorrelated stereo tail against the
+## centred direct sound by up to 3 dB) from i0 on (n samples): the energy still to come at every 1-ms step, in dB
 ## relative to the start. Returns the curve (one value per ms).
 static func schroeder_db(l: PackedFloat32Array, r: PackedFloat32Array, i0: int, n: int, rate: float) -> PackedFloat32Array:
 	var step := maxi(int(round(rate / 1000.0)), 1)
@@ -395,8 +409,7 @@ static func schroeder_db(l: PackedFloat32Array, r: PackedFloat32Array, i0: int, 
 	while i < i0 + n and i < l.size():
 		var s := 0.0
 		for j in range(i, mini(i + step, l.size())):
-			var v := 0.5 * (l[j] + r[j])
-			s += v * v
+			s += l[j] * l[j] + r[j] * r[j]
 		e.append(s)
 		i += step
 	var out := PackedFloat32Array()
