@@ -65,9 +65,9 @@ const DEFAULT_LEVELS := {
 	"effects": [
 		{"glow": false, "particles": 300, "spray": false, "wet_reflections": false, "ssao": false, "ssao_quality": 0,
 			"sky_reflections": false, "omni_pool": 2, "sky_steps": 12},
-		{"glow": true, "particles": 1500, "spray": true, "wet_reflections": false, "ssao": false, "ssao_quality": 0,
+		{"glow": false, "particles": 1500, "spray": true, "wet_reflections": false, "ssao": false, "ssao_quality": 0,
 			"sky_reflections": true, "omni_pool": 4, "sky_steps": 16},
-		{"glow": true, "particles": 4000, "spray": true, "wet_reflections": true, "ssao": true, "ssao_quality": 1,
+		{"glow": false, "particles": 4000, "spray": true, "wet_reflections": true, "ssao": true, "ssao_quality": 1,
 			"sky_reflections": true, "omni_pool": 8, "sky_steps": 24},
 	],
 }
