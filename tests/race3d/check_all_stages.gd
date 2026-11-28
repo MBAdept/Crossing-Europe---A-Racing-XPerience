@@ -13,7 +13,10 @@ extends SceneTree
 ##   lecks      after the drives above (every cache of the styles and sceneries met is filled then – the shared Modern
 ##              materials and models stay between Modern stages by design) the first LEAK_DIRS directions are driven
 ##              once more; objects, nodes, orphan nodes and resources counted after each freed scene may grow by no
-##              more than LEAK_OBJECTS objects, LEAK_NODES nodes and orphans, LEAK_RESOURCES resources in all
+##              more than LEAK_OBJECTS objects, LEAK_NODES nodes and orphans, LEAK_RESOURCES resources in all.
+##              The verdict is meant for the default selection and --full: with a single --stage the shared caches
+##              may still fill during the leak pass (measured, Kiel – Hamburg driven 16 times: +65 objects over the
+##              first six rounds, then flat for ten – a cache, no leak)
 ## Prints "CHECK <name> OK|FEHLER …" and per direction a line "  <stage> ab <city>: …" with --verbose.
 
 const RACE := "res://scenes/race/race.tscn"
