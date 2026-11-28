@@ -569,6 +569,7 @@ Fahrt; mit `--placeholders` das Platzhalter-Stück); `--mute-bus=MEnv` lässt nu
 | `test_modern_checks.gd` | startet `check_modern_audio.gd` zweimal (ohne und mit Wiedergabe) und `check_arcade_lean.gd` als eigene Prozesse |
 | `test_engine3_bank.gd`, `test_engine3_mix.gd`, `test_engine3_slot.gd`, `test_engine3_checks.gd` | Motor v3 (AU-B): Bank-Lader, Mischer (Knackser an den Zyklusgrenzen, Leistung beim Überblenden, Kanalabgleich, Monosumme), Baustein und Fahrzeugebenen, `check_engine3.gd` als eigene Prozesse (Thread-Bank mit sechs Hängern von 400 ms, Profilwechsel, Beenden) – [motorsound.md](motorsound.md) 6.7 |
 | `test_world_audio.gd` | AU-C2, ohne Szenenbaum: Zonen auf `MEnv` (Tap-Zeiten nur stumm umgestellt, Tal-Echo, Tunnel erst mit der Kamera, Schnee, Dach), Gewichte der Betten und Raten der Rufe nach Ort, Klima, Stunde und Wetter, Pegel gegen die Manifest-Lautheit und Abblenden mit dem Tempo, Rufe zufällig und im Pegelband, keine über 140 km/h; Modern-Verkehrsklänge und Pegelplan je Ebene (auf 0,05 dB), nasse Reifen, Luftstoß nach Tempo und Abstand (keiner von stehenden Autos), Hupe nach Kollision mit Pause, keine Polizei-Hupe, Martinshorn-Pegel – Abschnitt 16 |
+| `test_audio_meter.gd` | AU-E: das Messwerkzeug der Movie-Maker-Prüfung (`tests/race/audio_meter.gd`) an Signalen mit bekannten Werten – Lautheit und True Peak wie `qc_lib.py`, Gating, Fenster, Kanalbalance, Hochpass, Tonhöhenverhältnis zweier Spektren, Nachhallzeit |
 | `test_music_director.gd`, `test_music_checks.gd` | Musik (AU-D1, AU-D2): Zustandsmaschine des `MusicDirector` ohne Szenenbaum (Rotation, Zwischenspiel, Schluss-Varianten, Ziel-Schlag, Stinger); `check_music.gd` als eigene Prozesse (Schleife und Schlüsse aller Rennstücke offline gemischt, Naht des Zwischenspiels, Rennen mit Countdown und Ducking, Arcade ohne Neues, Beenden mit Musik) – Abschnitt 14.12 |
 
 `check_modern_audio.gd` prüft im laufenden Spiel: Start mit Arcade und Busliste wie in v0.7.0 · die neue API tut
@@ -577,6 +578,11 @@ Bus · Delegation in beide Richtungen · Pegelkette, Ducking, Pause-Tiefpass und
 Stück der Testetappe mit Modern und Platzhaltern, ohne Wiedergabe zusätzlich die Zieleinfahrt und dieselbe Strecke
 mit Arcade bei gleicher Simulation in jeder Sekunde (Regel 3) · danach wieder Arcade wie in v0.7.0 – die
 Busliste und der Motor-Mischer mit der Bank, aus der beide Profile gespielt haben, Abtastwert für Abtastwert.
+
+`tests/race/check_audio_modern.gd` (AU-E, Abschnitt 17) prüft den Pegelplan im echten Rennbaum mit Movie Maker: Vollgas
+und Höchsttempo je Auto, kleiner Lautsprecher, Ducking, Vorbeifahrt links und rechts mit Doppler, Tunnelhall,
+Tunnel-Lautheit, schlimmster Fall. Sie braucht einen Bildschirm (Xvfb) und läuft als Gruppe `audio` von
+`tools/run_render_checks.sh`, nicht in `run_tests.sh`.
 
 `check_arcade_lean.gd` prüft: Ein Spielstart mit dem Profil Arcade und eine Arcade-Etappe laden **kein** Skript aus
 `scripts/audio/modern` oder `scripts/race3d` und nicht `scripts/core/model_db.gd`; erst `set_profile("modern")` lädt
@@ -596,13 +602,13 @@ Die Fingerabdrücke sind für eine Maschine und einen Engine-Stand exakt. Nach e
   Wiedergabe noch ausblenden kann. Die Datei ist eingefroren (Regel 1); der Befund liegt bei der Leitung.
   Vorschlag: den Stream nach `detach()` zwei Sekunden halten.
 - **Attract-Modus**: Er schaltet die Arcade-Busse stumm; Modern folgt dem über den Zustand von `SFX`
-  (Abschnitt 6.6). `tests/race/check_attract.gd` schaut auf den Arcade-Musikplayer und passt mit dem Profil Modern
-  noch nicht (UI2 / AU-E).
+  (Abschnitt 6.6). `tests/race/check_attract.gd` verfolgt seit AU-E mit dem Profil Modern den `MusicDirector`
+  (Abschnitt 17.5).
 - **Motor-Thread** (D27): erledigt mit AU-B – der Motor v3 mischt in einem eigenen Thread, synchron mit
   `--audio-sync` oder `audio.modern.engine_thread = false` ([motorsound.md](motorsound.md) 6.3).
-- **Pegel**: Der Motor bringt seine Pegel mit, `levels.MSfx` steht auf 0 dB (Abschnitt 6.1). Die Mischzustände,
-  `duck.*` und `context_db` sind Startwerte; AU-C1/C2 (Fahrbahn, Welt) und AU-E (Gesamtabstimmung,
-  Movie-Maker-Szenarien) stimmen sie ab. Mit `MSfx` auf 0 dB spielt alles Übrige unter `MSfx` 3 dB lauter als in
+- **Pegel**: Der Motor bringt seine Pegel mit, `levels.MSfx` steht auf 0 dB (Abschnitt 6.1). AU-E hat den Plan im
+  Spiel nachgemessen (Abschnitt 17): Vollgas, Höchsttempo, Ducking (4,5 dB), Musik 8,5 dB unter dem Auto treffen ihn;
+  `duck.*`, `context_db` und die Mischzustände blieben unverändert. Mit `MSfx` auf 0 dB spielt alles Übrige unter `MSfx` 3 dB lauter als in
   Welle 0 (Wind, Reifen, Kollisionen, Verkehr, Ambiente, Menü- und Countdown-Klänge) – diese Platzhalter waren
   gegen den alten Wert nie abgestimmt; ihr Verhältnis zum Motor ist Sache der genannten Pakete.
 - **Schleifen ohne Fortsetzung** (Falle 13): Die Platzhalter-Schleifen (`make_placeholders.py`) brauchen Frames
@@ -1649,7 +1655,7 @@ Panoramas:
 | Einschnitt | 27 / 41 | −10 dB | – | 0,40 / 0,45 / 0,06 |
 | Stadt | 47 / 71 | −12 dB | – | 0,55 / 0,50 / 0,09 |
 | Brücke | 17 / 23 | −23 dB | – | 0,25 / 0,65 / 0,015 |
-| Tunnel | 11 / 16 | −10 dB (AU-E; vorher −7) | – | 0,86 / 0,40 / 0,22 (AU-E; vorher 0,30) |
+| Tunnel | 11 / 16 | −10 dB (AU-E; vorher −7) | – | 0,96 / 0,40 / 0,22, Hochpass 0,25 (AU-E; vorher 0,86 / 0,40 / 0,30, 0,03) |
 | Dach | 9 / 13 | −9 dB | – | 0,40 / 0,50 / 0,11 |
 
 Die Zone kommt aus dem Feed; der Tunnel aus der Kamera (`frame.tunnel`, wie in Arcade) – fährt das Auto schon in die
@@ -1787,7 +1793,7 @@ gemessen < 0,3 ms je Bild).
   (Tonfolgen mit gleitender Tonhöhe) – ob sie natürlich klingen, zeigt erst das Ohr. Pegel und Raten stehen in
   `audio.modern.ambience` / `traffic` / `env`.
 - **Lautheit im Tunnel**: erledigt mit AU-E (Abschnitt 17.3) – der Tunnel hob die ganze Mischung bei 120 km/h um
-  5,3 dB, jetzt um 3,7 dB (Taps −10 statt −7 dB, Hallanteil 0,22 statt 0,30).
+  5,3 dB, und sein Hall pumpte auf den tiefen Motorordnungen; jetzt +3,3 dB, gleichmäßig.
 - **Breite im Leerlauf**: bleibt mono (0,99), siehe 16.3.
 - **Budget**: 22,23 von 23 MB – für weitere Klänge bleiben 0,77 MB (AU-E, Nacharbeit).
 - **Donner und Länder-Martinshörner**: nicht in v0.8.0 (keine Blitze; Vertrag §1).
