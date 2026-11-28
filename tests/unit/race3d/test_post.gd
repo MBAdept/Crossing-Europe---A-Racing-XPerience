@@ -84,3 +84,58 @@ func test_warm_up_draws_a_few_frames() -> void:
 		post.call("update", _view(1.0, 50.0, 0.0), 0.016)
 	assert_false(bool((post.call("snapshot") as Dictionary)["post"]["visible"]), "danach verborgen")
 	post.free()
+
+
+## Damaged entries of graphics.modern.post fall back to their start values (a wrong type must never cost a frame).
+func test_damaged_config_falls_back() -> void:
+	var c: Dictionary = Post.sanitized({"drops": "ja", "speed": 1, "drop_strength": 7.0, "drop_px": 12, "speed_from_kmh": -5.0,
+		"speed_full_kmh": 10.0, "blur_max": "viel"})
+	assert_true(bool(c["drops"]) and bool(c["speed"]), "drops/speed ohne bool: an")
+	assert_near(float(c["drop_strength"]), 1.0, 1.0e-6, "drop_strength auf 0 … 1 begrenzt")
+	assert_eq(c["drop_px"], [7.0, 19.0], "drop_px als Zahl: Startwert")
+	assert_near(float(c["speed_from_kmh"]), 0.0, 1.0e-6, "speed_from_kmh nicht unter 0")
+	assert_near(float(c["speed_full_kmh"]), 10.0, 1.0e-6, "speed_full_kmh über speed_from_kmh")
+	assert_near(float(c["blur_max"]), 0.25, 1.0e-6, "blur_max als Text: Startwert")
+	assert_eq(Post.sanitized({"drop_px": [30.0, 5.0]})["drop_px"], [30.0, 30.0], "drop_px: das Größte nicht unter dem Kleinsten")
+	assert_eq(Post.sanitized({"drop_px": [3.0]})["drop_px"], [7.0, 19.0], "drop_px mit einem Wert: Startwert")
+	var post: CanvasLayer = Post.new()
+	post.call("setup", null)
+	post.call("apply_quality", _levels("high"))
+	post.call("update", _view(5.0, 200.0, 1.0), 0.016)
+	assert_true(int((post.call("snapshot") as Dictionary)["post"]["drops"]) > 0, "mit Startwerten läuft ein Regenbild")
+	post.free()
+
+
+## The drops are pushed outwards with speed even when the blur is switched off; the watchdog's step switches the
+## post off; in a tunnel there is no blur.
+func test_speed_push_watchdog_and_tunnel() -> void:
+	var size := Vector2(1280.0, 720.0)
+	var slow := Post.drops(4.2, 1.0, 0.0, 0.55, size, 7.0, 19.0)
+	var fast := Post.drops(4.2, 1.0, 1.0, 0.55, size, 7.0, 19.0)
+	assert_eq(slow.size(), fast.size(), "gleich viele Tropfen")
+	var moved := 0
+	for i in slow.size():
+		var c := Vector2(640.0, 324.0)
+		if Vector2(fast[i].x, fast[i].y).distance_to(c) > Vector2(slow[i].x, slow[i].y).distance_to(c) + 0.5:
+			moved += 1
+	assert_true(moved > 0, "bei Tempo wandern Tropfen nach außen (%d)" % moved)
+	var post: CanvasLayer = Post.new()
+	post.call("setup", null)
+	post.call("apply_quality", _levels("high"))
+	post.call("update", _view(5.0, 260.0, 0.0, true), 0.016)
+	var snap: Dictionary = (post.call("snapshot") as Dictionary)["post"]
+	assert_near(float(snap["speed"]), 0.0, 1.0e-6, "im Tunnel keine Rand-Unschärfe")
+	assert_false(bool(snap["visible"]), "im Tunnel, trocken: nichts zu zeigen")
+	post.call("quality_lowered", _levels("medium"))
+	post.call("update", _view(5.0, 260.0, 1.0), 0.016)
+	assert_false(bool((post.call("snapshot") as Dictionary)["post"]["visible"]), "nach dem Wächter (Mittel): nichts")
+	post.free()
+
+
+## The shader's array holds MAX_DROPS drops, and neither post.gdshader nor sky2d.gdshader reads TIME (Rule 10).
+func test_shader_matches_and_reads_no_time() -> void:
+	var code := FileAccess.get_file_as_string("res://assets/shaders/modern/post.gdshader")
+	assert_true(code.contains("const int MAX_DROPS = %d;" % Post.MAX_DROPS), "post.gdshader MAX_DROPS = post.gd MAX_DROPS")
+	for path: String in ["res://assets/shaders/modern/post.gdshader", "res://assets/shaders/modern/sky2d.gdshader"]:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			assert_false(line.get_slice("//", 0).contains("TIME"), "nur aus Sichtzeit, nie TIME (Regel 10): " + line)

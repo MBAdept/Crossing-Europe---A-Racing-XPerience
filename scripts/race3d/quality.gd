@@ -24,8 +24,12 @@ var _viewport: Viewport
 var _saved: Dictionary = {}
 var applied: Dictionary = {}       ## what apply() set: {msaa, scale_3d, shadow_atlas, shadow_filter, ssao_quality}
 
-## R8: levels.ssao_quality 0 … 2 → RenderingServer SSAO quality and half size (SSAO itself is switched by the
-## environment rig, levels.ssao). 0 = very low at half size, 1 = low, 2 = medium.
+## R8: levels.ssao_quality 0 … 2 → RenderingServer SSAO quality (SSAO itself is switched by the environment rig,
+## levels.ssao). 0 = very low, 1 = low, 2 = medium. The Compatibility renderer of Godot 4.7.2 keeps only the quality
+## of environment_set_ssao_quality (half size, blur passes and fade-out are for Forward+); it selects a variant of
+## its post shader. SSAO and its quality are not in FIXED_KEYS: when the watchdog steps "Hoch"/"Steam Deck" down to
+## "Mittel" during the countdown, SSAO goes off and the post shader without it may compile then – once, before the
+## start (accepted: keeping SSAO on would keep its cost).
 const SSAO_STEPS := [[RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, true], [RenderingServer.ENV_SSAO_QUALITY_LOW, false],
 	[RenderingServer.ENV_SSAO_QUALITY_MEDIUM, false]]
 const SSAO_SETTINGS := "rendering/environment/ssao/"

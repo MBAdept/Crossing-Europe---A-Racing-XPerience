@@ -4,11 +4,16 @@ extends CanvasLayer
 ##  * Drops of rain on the lens while it rains (palette "wet", not in a tunnel): MAX_DROPS places, each drop appears,
 ##    stays and fades in its own rhythm of view time (no wall clock, no random state – the same view time gives the
 ##    same picture, Rule 10); with speed the drops are pushed outwards. As many places are used as it rains (wet).
-##  * Speed: from speed_from_kmh to speed_full_kmh a light zoom blur grows at the left and right edges above the road.
-## Neither darkens the road: a drop only brightens (max), the blur never reaches the middle or the road.
+##  * Speed: from speed_from_kmh to speed_full_kmh a light zoom blur grows in the outer seventh of each side, fading out
+##    below the horizon; none in a tunnel (its walls and lamps fill the sides there).
+## Neither darkens the road: a drop only brightens (max); the blur stays off the middle and the road surface (about 1 %
+## there at most) – a roadside sign gets it only in its last moments at the very edge, when it leaves the picture.
 ## Only at "Effekte: Voll" (levels.post_drops / levels.post_speed) and only when config graphics.modern.post allows
-## it; hidden while there is nothing to show (no copy of the picture then). The tunnel exit's after-glow is drawn by
-## the environment rig on the same layer before this one (it is added to the tree first).
+## it; hidden while there is nothing to show (no copy of the picture then).
+## Drawing order on canvas layer 1: Godot sorts canvases of the same layer by the node's index in its own parent. The
+## tunnel exit's after-glow (environment rig, created on its first exit) is a child of the rig with an index of 2 or 3,
+## this layer the renderer's tenth child – today the after-glow is drawn first. Each reads the picture it gets, so
+## either order keeps both effects (docs/renderer-modern.md §21.4).
 ## Duck-typed layer: setup(renderer), apply_quality(levels), quality_lowered(levels), update(view, dt),
 ## warmup_nodes(), snapshot(). Owner: R8 (wave 7), then PERF.
 
@@ -54,7 +59,33 @@ func setup(renderer: Node) -> void:
 		for k: String in (cfg as Dictionary):
 			if _cfg.has(k):
 				_cfg[k] = (cfg as Dictionary)[k]
-	material.set_shader_parameter(&"blur_max", clampf(float(_cfg["blur_max"]), 0.0, 0.6))
+	_cfg = sanitized(_cfg)
+	material.set_shader_parameter(&"blur_max", float(_cfg["blur_max"]))
+
+
+## The post settings with damaged entries back at their start values (a wrong type or range must never cost a frame):
+## drops/speed bool, drop_strength 0 … 1, drop_px [min, max] 1 … 64 px, speed_from_kmh 0 … 400, speed_full_kmh above
+## it, blur_max 0 … 0.6. Pure.
+static func sanitized(c: Dictionary) -> Dictionary:
+	var out := {"drops": true, "speed": true, "drop_strength": 0.55, "drop_px": [7.0, 19.0], "speed_from_kmh": 150.0,
+		"speed_full_kmh": 240.0, "blur_max": 0.25}
+	for k: String in ["drops", "speed"]:
+		if c.get(k) is bool:
+			out[k] = c[k]
+	for k: String in ["drop_strength", "speed_from_kmh", "speed_full_kmh", "blur_max"]:
+		var v: Variant = c.get(k)
+		if v is float or v is int:
+			out[k] = float(v)
+	out["drop_strength"] = clampf(out["drop_strength"], 0.0, 1.0)
+	out["blur_max"] = clampf(out["blur_max"], 0.0, 0.6)
+	out["speed_from_kmh"] = clampf(out["speed_from_kmh"], 0.0, 400.0)
+	out["speed_full_kmh"] = maxf(out["speed_full_kmh"], out["speed_from_kmh"] + 1.0)
+	var px: Variant = c.get("drop_px")
+	if px is Array and (px as Array).size() == 2 and ((px as Array)[0] is float or (px as Array)[0] is int) \
+			and ((px as Array)[1] is float or (px as Array)[1] is int):
+		var lo := clampf(float((px as Array)[0]), 1.0, 64.0)
+		out["drop_px"] = [lo, clampf(float((px as Array)[1]), lo, 64.0)]
+	return out
 
 
 func apply_quality(levels: Dictionary) -> void:
@@ -92,19 +123,21 @@ func update(view: Dictionary, _dt: float) -> void:
 			var st: Variant = env.get("state")
 			if st is Dictionary and not (st as Dictionary).is_empty():
 				tunnel01 = float((st as Dictionary).get("tunnel01", tunnel01))
-	_speed01 = speed_amount(kmh, float(_cfg["speed_from_kmh"]), float(_cfg["speed_full_kmh"])) if _speed_level else 0.0
+	# the speed: drives the blur (not in a tunnel) and pushes the drops outwards (independent of the blur's switch)
+	var fast := speed_amount(kmh, float(_cfg["speed_from_kmh"]), float(_cfg["speed_full_kmh"]))
+	_speed01 = fast * (1.0 - tunnel01) if _speed_level else 0.0
 	_shown_drops = 0
 	if _drops_level and wet > 0.0 and tunnel01 < 0.999:
 		var strength := float(_cfg["drop_strength"]) * (1.0 - tunnel01)
 		var px: Array = _cfg["drop_px"]
-		_buf = drops(t, wet, _speed01, strength, _size if _size.x > 0.0 else Vector2(1280.0, 720.0),
+		_buf = drops(t, wet, fast, strength, _size if _size.x > 0.0 else Vector2(1280.0, 720.0),
 			float(px[0]), float(px[1]))
 		_shown_drops = _buf.size()
 		_buf.resize(MAX_DROPS)
 	var warm := _warm > 0
 	if warm:
 		_warm -= 1
-	var show := _shown_drops > 0 or _speed01 > 0.0 or warm
+	var show := _shown_drops > 0 or _speed01 > 0.001 or warm
 	if rect.visible != show:
 		rect.visible = show
 	if not show:

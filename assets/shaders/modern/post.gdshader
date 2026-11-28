@@ -4,8 +4,9 @@
 //  * drops of rain on the lens: each drop shows the picture behind it upside down and a little magnified, with a
 //    soft highlight; it may only brighten what is behind it (max), never darken the road (contract: nothing darkens
 //    what the player has to see)
-//  * speed: from a high speed a light zoom blur at the left and right edges above the road – never in the middle,
-//    never on the road; at most blur_max of the blurred picture
+//  * speed: from a high speed a light zoom blur in the outer seventh of each side, fading out below the horizon –
+//    never in the middle, about 1 % at most on the road surface; at most blur_max of the blurred picture at the very
+//    edge (the layer sets speed 0 in a tunnel)
 // Everything comes from uniforms set per frame from view time (no TIME, Rule 10).
 shader_type canvas_item;
 render_mode unshaded;
@@ -24,8 +25,9 @@ void fragment() {
 	vec3 base = texture(screen_tex, suv).rgb;
 	vec3 col = base;
 	if (speed > 0.0) {
-		// the outer quarter of each side, fading out above the road (the horizon lies near 0.45)
-		float side = smoothstep(0.30, 0.48, abs(UV.x - 0.5));
+		// the outer seventh of each side (a roadside sign is there only in its last moments), fading out below the
+		// horizon (near 0.45)
+		float side = smoothstep(0.36, 0.49, abs(UV.x - 0.5));
 		float above = 1.0 - smoothstep(0.50, 0.66, UV.y);
 		float m = side * above * speed * blur_max;
 		if (m > 0.001) {
@@ -52,8 +54,8 @@ void fragment() {
 		if (q >= 1.0 || dr.w <= 0.0) {
 			continue;
 		}
-		// a lens: the picture around the drop upside down, magnified more towards the rim (fisheye) and taken a little
-		// from above (lights, sky)
+		// a lens: the picture around the drop upside down – magnified in the middle (1.7×), squeezed towards the rim
+		// (0.7×, a fisheye) – and taken a little from above (lights, sky)
 		vec2 src = dr.xy - (p - dr.xy) * (0.6 + 0.9 * q) - vec2(0.0, dr.z * 1.2);
 		vec3 refr = texture(screen_tex, clamp(src / rect_size, vec2(0.0), vec2(1.0))).rgb;   // the rect covers the screen
 		vec2 dn = normalize(d + vec2(1.0e-4));

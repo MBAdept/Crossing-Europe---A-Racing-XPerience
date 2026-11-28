@@ -1,4 +1,5 @@
 extends SceneTree
+## render-check-timeout: 2400
 ## Render check of the effect levels of the mode "Modern" (v0.8.0, contract wave 7 R8, §4.10): the three levels of
 ## "Effekte" (Aus, Einfach, Voll) differ in effects only – the base brightness of the picture stays (±2 %). Needs a
 ## real renderer:
@@ -8,11 +9,16 @@ extends SceneTree
 ## tools/run_render_checks.sh modern runs it. Prints "RENDER-CHECK <name> OK|FEHLER …"; exit code 0 when all pass.
 ## Each scene is drawn three times at the same simulation step with "Mittel" and "Effekte" 0, 1 and 2 (no traffic,
 ## HUD hidden). Of each pair (1 against 0, 2 against 0, 2 against 1) the pixels that differ by less than
-## BASE_PIXEL in luminance in both pictures are the base of the picture (what an effect touches – glow around a
-## lamp, rain drops, spray, a reflection, contact shadows – differs by more and is left out, like the shadows of
+## BASE_PIXEL in luminance in both pictures are the base of the picture (what an effect touches – a lamp's light, rain
+## drops, spray, a reflection, contact shadows – differs by more and is left out, like the shadows of
 ## check_light_base "schatten"). The mean luminance of that base may differ by at most BASE_LIMIT, and it must be at
 ## least MIN_BASE_SHARE of the picture: a change of the base light would turn most of the picture into "different"
-## pixels. Separately for the ground (below the horizon) and the whole picture.
+## pixels. Separately for the ground (below the horizon) and the whole picture. Two limits catch what the base leaves
+## out: on the road (points on the asphalt and the lane lines 25–60 m ahead) at most ROAD_DARK_MAX of the points may
+## be BASE_PIXEL or more darker at the higher level (no level darkens the road – Rule 9); and at "Voll" the picture
+## with SSAO keeps at least LIGHT_KEEP of the luminance of its bright pixels (lamps, markings, lit signs) – in the
+## Compatibility renderer SSAO multiplies the whole final picture, lights included. And the screen post must show:
+## drops at "Voll" in rain, nothing at "Aus" and "Einfach".
 ##   tag         S1 Kiel – Hamburg km 2, 12:00, clear
 ##   nacht       Dortmund – Frankfurt km 121, 22:00, clear (country autobahn: headlights, rear lights, stars)
 ##   tunnel      Elbtunnel (Hamburg – Hannover km 5.5), 22:00: the tunnel lamps – the pool of real omni lights is 2/4/8
@@ -27,6 +33,9 @@ const STEPS := 30
 const BASE_PIXEL := 0.03        ## luminance difference below which a pixel counts as the same in both pictures
 const BASE_LIMIT := 0.02        ## mean luminance of the base: at most this much apart (relative)
 const MIN_BASE_SHARE := 0.70    ## the base must be at least this share of the picture
+const ROAD_DARK_MAX := 0.01     ## at most this share of the road points BASE_PIXEL or more darker at a higher level
+const LIGHT_KEEP := 0.98        ## SSAO keeps at least this share of the luminance of the bright pixels
+const BRIGHT := 0.45            ## a pixel this bright (luminance) without SSAO counts as a light, a marking, a sign
 const SCENES := {
 	"tag": {"stage_id": "kiel_hamburg", "from_city": "kiel", "start_km": 2.0, "hour": 12.0, "weather": "normal", "vehicle": "limousine", "seed": 11},
 	"nacht": {"stage_id": "dortmund_frankfurt", "from_city": "dortmund", "start_km": 121.0, "hour": 22.0, "weather": "normal", "vehicle": "gran_turismo", "seed": 14},
@@ -189,6 +198,9 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 	var pics: Array[Image] = []
 	var states: Array[String] = []
 	var hy := 324
+	var road: Array[Vector2] = []
+	var ssao_txt := ""
+	var post_txt: Array[String] = []
 	for level in 3:
 		var got: Array = await _picture(scene, level)
 		var sc: Node = got[0]
@@ -207,8 +219,21 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 			int(lv.get("omni_pool", 0)), int(lv.get("particles", 0))])
 		pics.append(got[1])
 		_save(got[1], "%s_effekte%d" % [name, level])
-		if level == 2 and CliArgs.all().has("probe"):
-			await _probe(name, sc, got[1])
+		if road.is_empty():
+			road = _road_points(mr)
+		# the screen post: drops only at "Voll" in rain (the check drives at 120 km/h: no speed blur)
+		var post: Variant = mr.layer("post")
+		var ps: Dictionary = ((post.call("snapshot") as Dictionary).get("post", {}) as Dictionary) if post != null else {}
+		var drops := int(ps.get("drops", 0))
+		post_txt.append("%d: %d Tropfen" % [level, drops])
+		if level < 2:
+			_need(p, not bool(ps.get("visible", false)), "Effekte %d: Nachbearbeitung verborgen" % level)
+		elif str(scene.get("weather", "")) == "rain":
+			_need(p, drops > 0, "Voll im Regen: Tropfen auf der Linse (%d)" % drops)
+		if level == 2:
+			ssao_txt = await _ssao_limit(p, sc, got[1])
+			if CliArgs.all().has("probe"):
+				await _probe(name, sc, got[1])
 		await _free(sc)
 	var parts: Array[String] = []
 	for pair: Array in [[1, 0], [2, 0], [2, 1]]:
@@ -220,11 +245,79 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 		parts.append("%d/%d: Boden %+.2f %% (%.0f %% vergleichbar), ganz %+.2f %% (%.0f %%), %.1f %% der Bildpunkte geändert (Ø %+.3f)" % [
 			pair[0], pair[1], 100.0 * float(ground["dev"]), 100.0 * float(ground["share"]), 100.0 * float(whole["dev"]),
 			100.0 * float(whole["share"]), 100.0 * float(ch[1]), float(ch[2])])
+		var dark := _road_darker(a, b, road)
+		parts.append("%d/%d Fahrbahn: %.1f %% der %d Punkte dunkler" % [pair[0], pair[1], 100.0 * dark, road.size()])
+		_need(p, road.size() >= 40, "genug Fahrbahnpunkte im Bild (%d)" % road.size())
+		_need(p, dark <= ROAD_DARK_MAX, "Fahrbahn %d gegen %d: höchstens %.0f %% der Punkte dunkler (%.1f %%)" % [pair[0], pair[1], 100.0 * ROAD_DARK_MAX, 100.0 * dark])
 		for part: Array in [["Boden", ground], ["ganzes Bild", whole]]:
 			var base: Dictionary = part[1]
 			_need(p, absf(float(base["dev"])) <= BASE_LIMIT, "%s %d gegen %d höchstens ±2 %% (%+.2f %%)" % [part[0], pair[0], pair[1], 100.0 * float(base["dev"])])
 			_need(p, float(base["share"]) >= MIN_BASE_SHARE, "%s %d gegen %d mindestens %.0f %% vergleichbar (%.1f %%)" % [part[0], pair[0], pair[1], 100.0 * MIN_BASE_SHARE, 100.0 * float(base["share"])])
-	_report(name, p, "%s – %s; Stufen %s" % [str(scene["stage_id"]), "; ".join(parts), " · ".join(states)])
+	_report(name, p, "%s – %s; %s; Nachbearbeitung %s; Stufen %s" % [str(scene["stage_id"]), "; ".join(parts), ssao_txt,
+		", ".join(post_txt), " · ".join(states)])
+
+
+## Points on the road of the frozen view of `r` (the camera model of check_light_base): on each lane beside its centre
+## and on every lane line, 25–60 m ahead – beyond the player's car.
+static func _road_points(r: ModernRenderer) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var cam_z := float(r.view["camera_z"])
+	var lw := r.track.lane_w
+	var d := 25.0
+	while d <= 60.0:
+		var seg := r.track.get_segment(int((cam_z + d) / r.track.seg_len))
+		var la := -seg.lanes * lw * 0.5
+		var lanes := int(ceil(seg.lanes - 0.01))
+		var xs: Array[float] = []
+		for i in lanes:
+			for off: float in [-0.9, -0.45, 0.45, 0.9]:
+				xs.append(la + (float(i) + 0.5) * lw + off)
+		for i in lanes + 1:
+			xs.append(la + float(i) * lw)
+		for x: float in xs:
+			var s := r.world_to_screen(cam_z + d, x, 0.0)
+			if s.z > 0.0 and s.x >= 0.0 and s.x < 1280.0 and s.y >= 0.0 and s.y < 720.0:
+				out.append(Vector2(s.x, s.y))
+		d += 1.5
+	return out
+
+
+## Share of the points where `hi` is BASE_PIXEL or more darker than `lo`.
+static func _road_darker(hi: Image, lo: Image, pts: Array[Vector2]) -> float:
+	var n := 0
+	for q: Vector2 in pts:
+		var x := int(q.x)
+		var y := int(q.y)
+		if x >= hi.get_width() or y >= hi.get_height():
+			continue
+		if hi.get_pixel(x, y).get_luminance() <= lo.get_pixel(x, y).get_luminance() - BASE_PIXEL:
+			n += 1
+	return float(n) / float(maxi(pts.size(), 1))
+
+
+## At "Voll": the frozen view without SSAO against `full`; the bright pixels keep LIGHT_KEEP of their luminance.
+func _ssao_limit(p: Array[String], sc: Node, full: Image) -> String:
+	var mr := sc.get("renderer") as ModernRenderer
+	var environment: Environment = mr.env.get("environment")
+	if not environment.ssao_enabled:
+		_need(p, false, "Voll: SSAO an")
+		return "SSAO aus"
+	environment.ssao_enabled = false
+	var off: Image = await _redraw(sc)
+	environment.ssao_enabled = true
+	var s_on := 0.0
+	var s_off := 0.0
+	var n := 0
+	for y in range(0, off.get_height(), 2):
+		for x in range(0, off.get_width(), 2):
+			var l_off := off.get_pixel(x, y).get_luminance()
+			if l_off >= BRIGHT:
+				s_off += l_off
+				s_on += full.get_pixel(x, y).get_luminance()
+				n += 1
+	var keep := s_on / maxf(s_off, 1.0e-6)
+	_need(p, n == 0 or keep >= LIGHT_KEEP, "Voll: die hellen Bildpunkte behalten mit SSAO mindestens %.0f %% (%.1f %%)" % [100.0 * LIGHT_KEEP, 100.0 * keep])
+	return "SSAO: helle Bildpunkte %.1f %% (%d)" % [100.0 * keep, n]
 
 
 ## --probe: the share of pixels each effect of "Voll" changes on its own (switched off on the frozen view).

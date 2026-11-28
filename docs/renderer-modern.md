@@ -1224,7 +1224,7 @@ Das Rig ersetzt die eingebaute Umgebung (9.6) und wird als `renderer.env` angebo
 - **Nebel** (F4): linear von 0,45 × bis 1,0 × Sichtweite in der Nebelfarbe der Palette – nie mehr als Arcade.
 - **Spiegelhimmel** (D7): ein kleiner `ProceduralSkyMaterial`-Himmel im Palettenverlauf, ohne Sonnenscheibe, nie
   `TIME`, nur Quelle von Spiegelungen (Lack, Glas, nasse Fahrbahn); neu höchstens alle `sky_update_s` (2 s) und nur,
-  wenn sich eine Farbe um mehr als 1,5/255 bewegt hat. Glow ab „Effekte: Einfach“, SSAO bei „Voll“.
+  wenn sich eine Farbe um mehr als 1,5/255 bewegt hat. SSAO bei „Voll“; Glow seit R8 auf keiner Stufe (§21.2).
 - **Globals**: `ce_time`, `ce_night`, `ce_wet`, `ce_snow`, `ce_wind`, `ce_fog_color`, `ce_fog_range`, `ce_sun_dir`,
   `ce_sun_color`, `ce_ambient` (lineare Lichtwerte im Sinne von `ModernMaterials.light_value()`), `ce_tunnel` – jedes
   nur, wenn es sich ändert. `ce_headlight*` setzt die Lichter-Ebene, `ce_far_y` der Fernboden.
