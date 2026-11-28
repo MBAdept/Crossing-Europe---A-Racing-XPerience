@@ -14,8 +14,9 @@ extends SceneTree
 ## check_light_base "schatten"). The mean luminance of that base may differ by at most BASE_LIMIT, and it must be at
 ## least MIN_BASE_SHARE of the picture: a change of the base light would turn most of the picture into "different"
 ## pixels. Separately for the ground (below the horizon) and the whole picture. Two limits catch what the base leaves
-## out: on the road (points on the asphalt and the lane lines 25–60 m ahead) at most ROAD_DARK_MAX of the points may
-## be BASE_PIXEL or more darker at the higher level (no level darkens the road – Rule 9); and at "Voll" the picture
+## out: on the road (points on the asphalt and the lane lines 25–60 m ahead, the views redrawn without rain or snow in
+## the air and without spray – their amount is an effect of the level) at most ROAD_DARK_MAX of the points may be
+## BASE_PIXEL or more darker at the higher level (no level darkens the road – Rule 9); and at "Voll" the picture
 ## with SSAO keeps at least LIGHT_KEEP of the luminance of its bright pixels (lamps, markings, lit signs) – in the
 ## Compatibility renderer SSAO multiplies the whole final picture, lights included. And the screen post must show:
 ## drops at "Voll" in rain, nothing at "Aus" and "Einfach".
@@ -199,6 +200,7 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 	var states: Array[String] = []
 	var hy := 324
 	var road: Array[Vector2] = []
+	var road_pics: Array[Image] = []      ## the same views without rain or snow in the air and without spray
 	var ssao_txt := ""
 	var post_txt: Array[String] = []
 	for level in 3:
@@ -219,6 +221,17 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 			int(lv.get("omni_pool", 0)), int(lv.get("particles", 0))])
 		pics.append(got[1])
 		_save(got[1], "%s_effekte%d" % [name, level])
+		# the road limit is about the road surface: precipitation in the air and spray are effects whose amount grows
+		# with the level (more streaks in front of a bright wet road read as "darker") – compared without them
+		var wl: Variant = mr.layer("weather")
+		if wl != null and str(scene.get("weather", "")) != "normal":
+			wl.set("debug_particles", false)
+			wl.set("debug_spray", false)
+			road_pics.append(await _redraw(sc))
+			wl.set("debug_particles", true)
+			wl.set("debug_spray", true)
+		else:
+			road_pics.append(got[1])
 		if road.is_empty():
 			road = _road_points(mr)
 		# the screen post: drops only at "Voll" in rain (the check drives at 120 km/h: no speed blur)
@@ -245,7 +258,7 @@ func _check_scene(name: String, scene: Dictionary) -> void:
 		parts.append("%d/%d: Boden %+.2f %% (%.0f %% vergleichbar), ganz %+.2f %% (%.0f %%), %.1f %% der Bildpunkte geändert (Ø %+.3f)" % [
 			pair[0], pair[1], 100.0 * float(ground["dev"]), 100.0 * float(ground["share"]), 100.0 * float(whole["dev"]),
 			100.0 * float(whole["share"]), 100.0 * float(ch[1]), float(ch[2])])
-		var dark := _road_darker(a, b, road)
+		var dark := _road_darker(road_pics[pair[0]], road_pics[pair[1]], road)
 		parts.append("%d/%d Fahrbahn: %.1f %% der %d Punkte dunkler" % [pair[0], pair[1], 100.0 * dark, road.size()])
 		_need(p, road.size() >= 40, "genug Fahrbahnpunkte im Bild (%d)" % road.size())
 		_need(p, dark <= ROAD_DARK_MAX, "Fahrbahn %d gegen %d: höchstens %.0f %% der Punkte dunkler (%.1f %%)" % [pair[0], pair[1], 100.0 * ROAD_DARK_MAX, 100.0 * dark])
