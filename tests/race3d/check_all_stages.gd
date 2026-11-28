@@ -6,8 +6,10 @@ extends SceneTree
 ## 0.5 km before the City Limits – SECONDS of driving in all (default 60). Without --full every DEFAULT_EVERY-th
 ## direction (the generic hook of tools/run_tests.sh has 600 s); --full drives all of them (QA2 gate, own time limit).
 ## Checks:
-##   etappen    every drive: the Modern renderer drew it (no fallback, no stub), the car got ahead, the streamer
-##              committed chunks; a failure names stage, direction and km
+##   etappen    every drive: the Modern renderer drew it (no fallback, no stub), the car got ahead, and the chunk
+##              under the camera and the next one ahead were committed in every sampled frame (no hole in the road –
+##              how many chunks were built on the way depends on the road: on a twisty one everything within the
+##              visibility by air may be loaded at the start); a failure names stage, direction and km
 ##   lecks      after the drives above (every cache of the styles and sceneries met is filled then – the shared Modern
 ##              materials and models stay between Modern stages by design) the first LEAK_DIRS directions are driven
 ##              once more; objects, nodes, orphan nodes and resources counted after each freed scene may grow by no
@@ -91,9 +93,19 @@ func _drive(stage_id: String, from_city: String, start_km: float, seconds: float
 	else:
 		var wall := Time.get_ticks_msec()
 		var view_t0 := _view_time(sc)
+		var holes := 0
+		var samples := 0
+		var frame := 0
 		while is_instance_valid(sc) and _view_time(sc) - view_t0 < seconds and Time.get_ticks_msec() - wall < 120000 \
 				and not bool(sc.get("finished")):
 			await process_frame
+			frame += 1
+			if frame % 6 == 0 and is_instance_valid(sc):
+				samples += 1
+				if not _road_ready(sc):
+					holes += 1
+		res["holes"] = holes
+		res["samples"] = samples
 		var r: Variant = sc.get("renderer")
 		res["renderer"] = ((r as Object).get_script() as Script).resource_path.get_file() if r != null else ""
 		res["fallback"] = str(sc.get("gfx_fallback"))
@@ -107,8 +119,8 @@ func _drive(stage_id: String, from_city: String, start_km: float, seconds: float
 			why.append("Rückfall %s" % res["fallback"])
 		if float(res["km1"]) - start_km < 0.1 and not bool(sc.get("finished")):
 			why.append("kaum vorangekommen (%.2f → %.2f km)" % [start_km, float(res["km1"])])
-		if int(res["commits"]) <= 0:
-			why.append("keine Stücke gebaut")
+		if samples == 0 or holes > 0:
+			why.append("Fahrbahn fehlt unter oder vor der Kamera in %d von %d Stichproben" % [holes, samples])
 		res["why"] = "; ".join(why)
 		res["ok"] = why.is_empty()
 	if is_instance_valid(sc):
@@ -136,6 +148,23 @@ func _direction(gd: Node, d: Array, seconds: float, problems: Array[String]) -> 
 			problems.append("%s ab %s km %.1f: %s" % [d[0], d[1], float(kms[j]), r["why"]])
 		line.append("km %.1f→%.1f %s" % [float(kms[j]), float(r["km1"]), "ok" if bool(r["ok"]) else "FEHLER"])
 	return [kms.size(), ", ".join(line)]
+
+
+## The chunk under the camera and the next one ahead are committed (the last chunk of the stage has no next one).
+func _road_ready(sc: Node) -> bool:
+	var r: Variant = sc.get("renderer")
+	var st: Variant = (r as Object).get("streamer") if r != null else null
+	if st == null:
+		return false
+	var trk: Object = (st as Object).get("track")
+	var n := int((st as Object).get("chunk_segments"))
+	var chunk_m := float(n) * float(trk.get("seg_len"))
+	var last := (int(trk.get("segment_count")) - 2) / n
+	var ci := int(floor(float(((r as Object).get("view") as Dictionary).get("camera_z", 0.0)) / chunk_m))
+	for k in [ci, ci + 1]:
+		if k >= 0 and k <= last and (st as Object).call("chunk_node", k) == null:
+			return false
+	return true
 
 
 func _view_time(sc: Node) -> float:
