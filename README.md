@@ -21,6 +21,13 @@ Rennen Kiel – Nürnberg in beiden Modi dieselbe Prüfsumme der Simulation). Be
 Modus, der zum Rechner passt; umstellen lässt sich jederzeit unter Optionen → GRAFIK
 ([docs/grafik-modi.md](docs/grafik-modi.md)).
 
+Derselbe Augenblick derselben Fahrt, links Arcade, rechts Modern mit der Voreinstellung „Hoch“:
+
+![Autobahn bei Tag – Arcade und Modern](marketing/screenshots/modern_autobahn.jpg)
+![Stadteinfahrt Wien – Arcade und Modern](marketing/screenshots/modern_wien.jpg)
+![Frankfurt bei Nacht im Regen – Arcade und Modern](marketing/screenshots/modern_stadt_nacht_regen.jpg)
+![Tunnel vor Paris – Arcade und Modern](marketing/screenshots/modern_tunnel_paris.jpg)
+
 - **Eine echte 3D-Welt im ganzen Netz**: Fahrbahn mit allen Markierungen (Beton und Asphalt verschiedenen Alters),
   Leitplanken und Leitpfosten, Gelände mit Hügeln und Tälern bis zum Horizont, Felder mit Saatreihen, Fahrgassen und
   Hecken, Haufenwolken mit Wolkenschatten; die Kamera blickt in Kurven leicht mit. Was Arcade zeigt, steht in Modern
