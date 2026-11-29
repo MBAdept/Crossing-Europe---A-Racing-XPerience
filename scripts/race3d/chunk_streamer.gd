@@ -39,6 +39,9 @@ const COLLECTED := 0
 const BUILDING := 1
 const WARM_US := 250                   ## main-thread time per frame for the sight corridor ahead (_warm_corridor())
 const WARM_CATCHUP_US := 2000          ## the same while the corridor lags behind the rows the next collect reads
+## PERF (wave 8): main-thread time per frame for the terrain rows and envelope widths of the next chunks to collect
+## (_warm_rows(); computing them inside a collect took 1.1–6.4 ms of one frame)
+const ROWS_WARM_US := 400
 const BUILT := 2
 const COMMITTED := 3
 const COMMITTING := 4      ## FIX-RINT (B-01): some builders committed, the node not yet in the tree
@@ -269,6 +272,7 @@ func update(cam_z: float, visibility_m: float) -> void:
 		return
 	if not collected and not _commit_pending():
 		_warm_corridor(cam_seg)   # A-17: a frame with nothing to collect or commit computes some sight corridor ahead
+		_warm_rows()
 		tu = _part_us("warm", tu)  # A-28 (RINT-M3, NACH-R7a NR7a-03): booked as its own part, not as "commit"
 	if collected:
 		return   # one main-thread job per frame: a frame that collected a chunk commits none
@@ -444,6 +448,51 @@ func _warm_corridor(cam_seg: int) -> void:
 	_warm_us_max = maxi(_warm_us_max, us)
 	_warm_us_sum += us
 	_warm_calls += 1
+
+
+## PERF (wave 8): the terrain rows (TerrainProfile.warm_rows()) and envelope widths (warm_envelope(), ENV_MARGIN rows
+## beyond the chunk) of the chunks that will be collected next, for at most ROWS_WARM_US: a wanted chunk not collected
+## yet, then the two beyond the farthest wanted one – a chunk becomes wanted when the camera moves on and is collected
+## in that same frame, so its rows must be ready before. Only where the sight corridor already reaches beyond them (a
+## row asks the corridor for its width; this never computes corridor). TerrainProfile.rows() then copies them: the
+## same _compute() with the same floor, so a chunk is the same whenever its rows were computed (every chunk of 14
+## stage directions compared byte for byte with the streamer's trim rule; test_terrain_rows_warm_equals_cold).
+func _warm_rows() -> void:
+	var sight: Variant = terrain.get("sight")
+	if sight == null or _wanted.is_empty():
+		return
+	var front := int(sight.call(&"front"))
+	var step := int(sight.get("row_step"))
+	var deadline := Time.get_ticks_usec() + ROWS_WARM_US
+	var n := chunk_segments
+	var far := -(1 << 30)
+	var todo: Array[int] = []
+	for ci: int in _wanted:
+		far = maxi(far, ci)
+		if not _chunks.has(ci):
+			todo.append(ci)
+	todo.append(far + 1)
+	todo.append(far + 2)
+	for ci: int in todo:
+		if _chunks.has(ci):
+			continue
+		var a := ci * n
+		var b := mini(a + n, track.segment_count - 1)
+		if b <= a or b + ChunkContext.ENV_MARGIN + 2 + step >= front:
+			return
+		# never extend the path here (the clearance of a row reads the path clear_reach_m beyond its coarse row, its
+		# floor floor_window_m beyond it): only rows whose road update() has already generated
+		var bb := b + ChunkContext.ENV_MARGIN
+		var need := maxi(((bb / RoadPath3D.CLEAR_ROW_STEP) + 1) * RoadPath3D.CLEAR_ROW_STEP + int(path.clear_reach_m / track.seg_len),
+			bb + int(round(path.floor_window_m / track.seg_len)))
+		if mini(need, path.end_index()) > path.last():      # at the end of the stage there is no more road to wait for
+			return
+		if not terrain.warm_rows(a, b, deadline):
+			return
+		if not terrain.warm_envelope(a - ChunkContext.ENV_MARGIN, b + ChunkContext.ENV_MARGIN, deadline):
+			return
+		if Time.get_ticks_usec() >= deadline:
+			return
 
 
 ## True when the commit loop of update() has work in this frame: a chunk is collected for a build on the main

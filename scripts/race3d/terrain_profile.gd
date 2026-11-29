@@ -64,7 +64,8 @@ var _n := 7
 var _seed := 0
 var _kappa_cache: Dictionary = {}      ## coarse row -> Vector2(sharpest curvature to the left, to the right) (1/m)
 var _amp_cache: Dictionary = {}        ## coarse row -> relief level (0..)
-var _rows: Dictionary = {}             ## row -> PackedFloat32Array (single-row queries)
+var _rows: Dictionary = {}             ## row -> PackedFloat32Array (single-row queries, warm_rows(), read by rows())
+var _env: Dictionary = {}              ## row -> PackedFloat64Array(left, right): envelope_width() (PERF, wave 8)
 # result of _compute(): ring distances / heights (left rings, then right rings) and the row's widths
 var _cx := PackedFloat32Array()
 var _ch := PackedFloat32Array()
@@ -133,6 +134,7 @@ func set_outer_ring(m: float) -> void:
 	rings[_n - 1] = maxf(m, rings[_n - 2] + 1.0)
 	_fit_clear_max()
 	_rows.clear()
+	_env.clear()                           # the clearance (set_clear_max) bounds the envelope
 
 
 ## A side with nothing near must give room for the whole ribbon: clearance() of a free side lies beyond the outer
@@ -148,9 +150,38 @@ func warm(k: int, deadline_us: int) -> bool:
 	return sight.warm(k, deadline_us)
 
 
+## Computes the rows a..b (the _row() cache rows() reads) and their envelope_width() until the clock passes
+## deadline_us – at least one row per call; true when all of them are cached. PERF (wave 8): computing a chunk's 33
+## rows inside its collect took 1.1–6.4 ms of one frame; the streamer computes them in frames with time to spare.
+func warm_rows(a: int, b: int, deadline_us: int) -> bool:
+	a = maxi(a, 0)
+	var floors := PackedFloat64Array()
+	for k in range(a, b + 1):
+		if _rows.has(k):
+			continue
+		if floors.is_empty():
+			floors = path.floor_rows(a, b)      # the floors of the range in one pass – the values floor_y() gives
+		_compute(k, floors[k - a])
+		_store_row(k)
+		if Time.get_ticks_usec() >= deadline_us:
+			return k >= b
+	return true
+
+
+## Like warm_rows() for envelope_width() of the rows a..b (ChunkContext.capture() reads it ENV_MARGIN rows beyond the
+## chunk on both sides).
+func warm_envelope(a: int, b: int, deadline_us: int) -> bool:
+	for k in range(a, b + 1):
+		if not _env.has(k):
+			envelope_width(k, -1)
+			if Time.get_ticks_usec() >= deadline_us:
+				return k >= b
+	return true
+
+
 ## Forgets cached rows before before_index (call it with the path's trim(); a huge value forgets everything).
 func trim(before_index: int) -> void:
-	for cache: Dictionary in [_kappa_cache, _amp_cache, _rows]:
+	for cache: Dictionary in [_kappa_cache, _amp_cache, _rows, _env]:
 		for key: int in cache.keys():
 			if key < before_index - COARSE:
 				cache.erase(key)
@@ -177,8 +208,14 @@ func corridor_width(k: int, side: int) -> float:
 
 ## The exact envelope of the sight lines of row k beyond the shoulder (m; SightCorridor.width() without the floor of
 ## corridor_width() at the ends of a bend): 0 where no sight line leaves the road there. Main thread.
+## Cached per row (the sight corridor of a row does not change once computed; ChunkContext.capture() reads 48 rows
+## per chunk, the collect of a chunk took up to 1.4 ms for them – PERF, wave 8).
 func envelope_width(k: int, side: int) -> float:
-	return maxf(0.0, sight.width(k, side))
+	var e: Variant = _env.get(k)
+	if e == null:
+		e = PackedFloat64Array([maxf(0.0, sight.width(k, -1)), maxf(0.0, sight.width(k, 1))])
+		_env[k] = e
+	return (e as PackedFloat64Array)[0 if side < 0 else 1]
 
 
 ## Ring distances of row k beyond the shoulder (clamped, strictly increasing).
@@ -235,8 +272,20 @@ func rows(a: int, b: int) -> Dictionary:
 	var floors := path.floor_rows(a, b)
 	var n2 := 2 * _n
 	for q in count:
-		_compute(a + q, floors[q])
 		var o := q * n2
+		var hit: Variant = _rows.get(a + q)
+		if hit != null:
+			# computed before by warm_rows() / _row() – the same _compute() with path.floor_y(k), which equals floors[q]
+			var r: PackedFloat32Array = hit
+			for i in n2:
+				x[o + i] = r[6 + i]
+				h[o + i] = r[6 + n2 + i]
+			edges[q] = Vector2(r[0], r[1])
+			limits[q] = Vector2(r[2], r[3])
+			corr[q] = Vector2(r[4], r[5])
+			env[q] = Vector2(r[6 + 2 * n2], r[7 + 2 * n2])
+			continue
+		_compute(a + q, floors[q])
 		for i in n2:
 			x[o + i] = _cx[i]
 			h[o + i] = _ch[i]
@@ -252,8 +301,15 @@ func _row(k: int) -> PackedFloat32Array:
 	if hit != null:
 		return hit
 	_compute(k, path.floor_y(k))
+	return _store_row(k)
+
+
+## Stores the result of _compute() as the cached row k (the layout _row() returns) and returns it.
+func _store_row(k: int) -> PackedFloat32Array:
 	var r := PackedFloat32Array()
-	r.resize(6 + 4 * _n)
+	r.resize(8 + 4 * _n)
+	r[6 + 4 * _n] = _c_env.x
+	r[7 + 4 * _n] = _c_env.y
 	r[0] = _c_edge.x
 	r[1] = _c_edge.y
 	r[2] = _c_limit.x

@@ -217,6 +217,54 @@ func test_relief_rules() -> void:
 
 
 ## rows() gives what the single-row queries give; two chunks that share a row get the same numbers.
+## PERF (wave 8): the streamer computes the rows of the next chunks in frames with time to spare (warm_rows(),
+## warm_envelope()); rows() then copies them – it must give exactly what it computes itself, also after the path
+## and the profile were trimmed by the streamer's rule in between, and envelope_width() must be the same number.
+func test_rows_warm_equals_cold() -> void:
+	var n := 3200
+	var curves := PackedFloat32Array()
+	curves.resize(n)
+	for i in n:
+		curves[i] = clampf(0.85 * sin(float(i) * 0.011) + 0.3 * sin(float(i) * 0.047), -0.95, 0.95)
+	var heights := SynTrack.grades(n, [[0, 0.05], [700, -0.06], [1600, 0.04], [2300, -0.03]])
+	var cold := _make(curves, heights, {"hills": 2})
+	var warm := _make(curves, heights, {"hills": 2})
+	var far := 1 << 62
+	var compared := 0
+	for c in range(10, 60):
+		var a := c * 32
+		var b := a + 32
+		for m: Array in [cold, warm]:
+			(m[1] as RoadPath3D).ensure(b + 1000)
+			(m[2] as TerrainProfile).warm(b + 200, -1)
+		var tw: TerrainProfile = warm[2]
+		assert_true(tw.warm_rows(a, b, far), "warm_rows ohne Frist: alle Reihen")
+		assert_true(tw.warm_envelope(a - 8, b + 8, far), "warm_envelope ohne Frist: alle Reihen")
+		var rc := (cold[2] as TerrainProfile).rows(a, b)
+		var rw := tw.rows(a, b)
+		for key: String in ["x", "h", "edge", "limit", "corridor", "envelope", "floor"]:
+			assert_eq(var_to_bytes(rw[key]), var_to_bytes(rc[key]), "rows().%s vorberechnet = frisch (Stück %d)" % [key, c])
+		for k in range(a - 8, b + 9):
+			for side: int in [-1, 1]:
+				assert_eq(tw.envelope_width(k, side), (cold[2] as TerrainProfile).envelope_width(k, side), "envelope_width gleich (Reihe %d)" % k)
+		compared += 1
+		if c % 10 == 0:
+			# the streamer's rule: keep keep_behind_m + clear_reach_m + 3 chunks behind the camera
+			for m: Array in [cold, warm]:
+				var p: RoadPath3D = m[1]
+				var to := a - int((150.0 + p.clear_reach_m) / 3.0) - 3 * 32
+				if to > p.first + 64:
+					p.trim(to)
+					(m[2] as TerrainProfile).trim(to)
+	assert_eq(compared, 50, "50 Stücke verglichen")
+	# a deadline in the past: one row per call, false while rows are left
+	var t2 := _make(curves, heights, {"hills": 2})
+	(t2[1] as RoadPath3D).ensure(3000)
+	(t2[2] as TerrainProfile).warm(2200, -1)
+	assert_false((t2[2] as TerrainProfile).warm_rows(1984, 2016, 0), "abgelaufene Frist: noch Reihen übrig")
+	assert_true((t2[2] as TerrainProfile).warm_rows(1984, 1984, 0), "die letzte Reihe ist auch mit abgelaufener Frist fertig")
+
+
 func test_rows_and_shared_rows() -> void:
 	var n := 2600
 	var curves := PackedFloat32Array()
