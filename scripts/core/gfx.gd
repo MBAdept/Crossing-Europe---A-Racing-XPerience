@@ -84,6 +84,9 @@ const WATCHDOG_MIN_TARGET_MS := 1000.0 / 60.0
 ## Leistungstest: the next higher preset is suggested when the slowest scene needs at most 1 / BENCH_HEADROOM of
 ## the target frame time (and its 99th percentile stays inside the target).
 const BENCH_HEADROOM := 1.5
+## Leistungstest: this many seconds measured without window focus make a "slow" / "too_slow" verdict uncertain – no
+## step down is suggested, the result page asks for a run with the game in front (scripts/race3d/benchmark.gd).
+const BENCH_UNFOCUSED_NOTE_S := 1.0
 
 ## Adapter tiers (classify_adapter): "software" = CPU rasteriser (llvmpipe, SwiftShader, WARP …); "weak" = old or
 ## small integrated graphics; "deck" = Steam Deck APU (or an AMD handheld under gamescope); "ok" = everything else.

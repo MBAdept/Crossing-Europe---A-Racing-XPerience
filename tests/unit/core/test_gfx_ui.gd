@@ -271,6 +271,47 @@ func test_benchmark_offers() -> void:
 	assert_true(BenchmarkScreen.offer_of(res, stored, "modern").is_empty(), "abgebrochen: kein Vorschlag")
 
 
+## The user's test of 29.11.: an Alt+Tab in the first scene capped every later frame at 33.3 ms (FrameCap of a window
+## without focus) and the verdict said "slow" on a fast PC. The Leistungstest suspends the cap and keeps the reason.
+func test_frame_cap_suspended_for_the_benchmark() -> void:
+	var before := Engine.max_fps
+	FrameCap.test_usable = true
+	FrameCap.hold("focus", true)
+	assert_eq(Engine.max_fps, FrameCap.IDLE_FPS, "Fenster ohne Fokus: 30 Bilder/s")
+	FrameCap.suspend(true)
+	assert_eq(Engine.max_fps, before, "Leistungstest: keine Grenze")
+	assert_true(FrameCap.held("focus"), "der Grund bleibt bekannt")
+	FrameCap.hold("focus", false)
+	FrameCap.hold("focus", true)
+	assert_eq(Engine.max_fps, before, "ein neuer Fokusverlust im Test bremst nicht")
+	FrameCap.suspend(false)
+	assert_eq(Engine.max_fps, FrameCap.IDLE_FPS, "nach dem Test wieder 30, solange der Fokus fehlt")
+	FrameCap.hold("focus", false)
+	assert_eq(Engine.max_fps, before, "Fokus zurück: keine Grenze")
+	assert_false(FrameCap.held("focus"), "kein Grund mehr")
+	FrameCap.test_usable = false
+
+
+## Time without focus: a "slow" verdict suggests no step down and the page asks for another run; "ok" stays.
+func test_benchmark_unfocused() -> void:
+	var res := {"preset": "high", "verdict": "slow", "suggested_preset": "medium", "suggested_mode": "modern",
+		"scenes": [{"id": "a", "unfocused_s": 0.4}, {"id": "b", "unfocused_s": 20.0}], "target_ms": 16.667}
+	ModernBenchmark.note_unfocused(res)
+	assert_near(float(res["unfocused_s"]), 20.4, 0.001, "Zeit ohne Fokus summiert")
+	assert_eq(str(res["suggested_preset"]), "high", "kein Herabstufen nach einem Lauf im Hintergrund")
+	var v := BenchmarkScreen.verdict_text(res)
+	assert_true(str(v[0]).begins_with("Kein sicheres Ergebnis") and str(v[0]).contains("20 s"), str(v[0]))
+	var short := {"preset": "high", "verdict": "slow", "suggested_preset": "medium", "suggested_mode": "modern",
+		"scenes": [{"id": "a", "unfocused_s": 0.5}]}
+	ModernBenchmark.note_unfocused(short)
+	assert_eq(str(short["suggested_preset"]), "medium", "eine halbe Sekunde: das Urteil gilt")
+	var fine := {"preset": "medium", "verdict": "ok", "suggested_preset": "high", "suggested_mode": "modern",
+		"scenes": [{"id": "a", "unfocused_s": 30.0}]}
+	ModernBenchmark.note_unfocused(fine)
+	assert_eq(str(fine["suggested_preset"]), "high", "schnell genug auch im Hintergrund: der Vorschlag bleibt")
+	assert_true(str(BenchmarkScreen.verdict_text(fine)[0]).begins_with("Flüssig"), "Urteil wie sonst")
+
+
 # --- options: preset and single values, round trip -------------------------------------------------------------
 
 func test_options_preset_and_single_values() -> void:

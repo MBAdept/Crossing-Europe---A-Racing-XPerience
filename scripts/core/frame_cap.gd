@@ -10,6 +10,8 @@ const IDLE_FPS := 30
 
 static var _reasons: Dictionary = {}
 static var _before := -1             ## Engine.max_fps before the cap (-1 = not capped)
+static var _suspended := false       ## the Leistungstest runs: reasons are kept, no cap is applied
+static var test_usable := false      ## tests: apply the cap also headless (tests/unit/core/test_gfx_ui.gd)
 
 
 ## Sets or clears one reason ("pause", "focus" …) and applies the cap.
@@ -18,7 +20,30 @@ static func hold(reason: String, on: bool) -> void:
 		_reasons[reason] = true
 	else:
 		_reasons.erase(reason)
-	if not _usable():
+	_apply()
+
+
+## True while `reason` is set (whether or not the cap is applied).
+static func held(reason: String) -> bool:
+	return _reasons.has(reason)
+
+
+## The Leistungstest (scripts/race3d/benchmark.gd) measures what the machine can do – also while its window has
+## no focus (the user's test of 29.11.: every frame after an Alt+Tab took 33.3 ms, the cap, and the verdict said
+## "slow" on a fast PC). While suspended the reasons are kept but nothing is capped (a cap in force is lifted);
+## suspend(false) applies the cap again if a reason still holds. The test records the time without focus itself.
+static func suspend(on: bool) -> void:
+	if on == _suspended:
+		return
+	_suspended = on
+	if on and _before >= 0:
+		Engine.max_fps = _before
+		_before = -1
+	_apply()
+
+
+static func _apply() -> void:
+	if not _usable() or _suspended:
 		return
 	if not _reasons.is_empty():
 		if _before < 0:
@@ -35,4 +60,4 @@ static func capped() -> bool:
 
 
 static func _usable() -> bool:
-	return DisplayServer.get_name() != "headless" and OS.get_cmdline_args().find("--write-movie") < 0
+	return test_usable or (DisplayServer.get_name() != "headless" and OS.get_cmdline_args().find("--write-movie") < 0)

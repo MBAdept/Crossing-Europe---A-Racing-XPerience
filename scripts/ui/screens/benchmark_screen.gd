@@ -161,6 +161,10 @@ static func verdict_text(res: Dictionary) -> Array:
 	var preset := OptionsScreen.preset_name(str(res.get("preset", "")))
 	var sug := OptionsScreen.preset_name(str(res.get("suggested_preset", "")))
 	var target := UiFormat.number(1000.0 / maxf(float(res.get("target_ms", 16.667)), 0.001), 0)
+	var away := float(res.get("unfocused_s", 0.0))
+	if away >= Gfx.BENCH_UNFOCUSED_NOTE_S and (str(res.get("verdict", "")) == "slow" or str(res.get("verdict", "")) == "too_slow"):
+		return [UiFormat.t("Kein sicheres Ergebnis: Das Spiel war %s s im Hintergrund.") % UiFormat.number(away, 0), UiTheme.WARN,
+			UiFormat.t("Dort kann das System die Bildrate bremsen. Bitte „Noch einmal“ – und das Spiel dabei im Vordergrund lassen.")]
 	match str(res.get("verdict", "")):
 		"too_slow":
 			return [UiFormat.t("Zu langsam: „Modern“ erreicht hier auch mit „%s“ keine flüssige Fahrt.") % preset, UiTheme.BAD,

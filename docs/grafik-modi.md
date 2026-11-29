@@ -194,8 +194,15 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   Je Szene: Vorbereitung hinter dem Ladebild (nicht gemessen), 1 s Einschwingen, dann das Messfenster. Über dem
   Rennbild steht eine Leiste unter der Restdistanz des HUD und einem Strafabzeichen („LEISTUNGSTEST · Szene 2 von 3
   · Stadt bei Nacht im Regen · B Abbrechen“, `BenchOverlay.PILL_Y`), am unteren Rand füllt sich eine Linie; die
-  Meldungen des HUD rücken solange unter die Leiste (`Hud.messages_top`). B / Esc bricht ab, ein verlorener
-  Fensterfokus auch.
+  Meldungen des HUD rücken solange unter die Leiste (`Hud.messages_top`). B / Esc bricht ab.
+- **Fenster im Hintergrund**: Ein verlorener Fensterfokus bricht den Test nicht ab (das Rennen mit Autopilot pausiert
+  nicht). Die Bildbegrenzung eines Fensters ohne Fokus (`FrameCap`, 30 Bilder/s) ist für den Test ausgesetzt
+  (`FrameCap.suspend()`), und die Zeit ohne Fokus steht im Ergebnis (`unfocused_s`, je Szene und gesamt) – im
+  Hintergrund kann auch das System ein Fenster bremsen. Ab `Gfx.BENCH_UNFOCUSED_NOTE_S` (1 s) schlägt ein Urteil
+  „zu langsam“ keine niedrigere Stufe vor; die Ergebnisseite sagt „Kein sicheres Ergebnis: Das Spiel war … s im
+  Hintergrund.“ und bittet um „Noch einmal“ mit dem Spiel im Vordergrund. Anlass: der Leistungstest des Nutzers
+  (29.11., Linux, Radeon RX 9070 XT) – nach einem Fensterwechsel in der ersten Szene dauerte jedes Bild genau
+  33,3 ms, und das Urteil lautete „langsam, Vorschlag Mittel“ auf einem Rechner mit Reserve für „Hoch“.
 - **Messwerte je Szene**: Bilder pro Sekunde im Mittel und „1 % niedrig“, Bildzeit (95. und 99. Perzentil),
   GDScript-Zeit des Renderers (`script_ms`), Draw Calls und Dreiecke samt Schattendurchgängen (aus `perf_stats()` des
   Renderers, viermal je Sekunde abgetastet). Die langsamste Szene entscheidet über den Vorschlag
@@ -233,7 +240,7 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   `collect`, `warm`, `commit`); sonst `suggested_mode`, `verdict`, `worst_scene`, `headroom`, `target_ms`, `refresh_hz` (−1 =
   unbekannt), `vsync`, `seconds`, `game_version`, `os`, `cpu`, `cpu_threads`, `vendor`, `driver`, `renderer_stub`
   (aus der Bauzeit, im ausgelieferten Spiel immer `false`), `fallback`,
-  `aborted`, `error`.
+  `aborted`, `error`, `unfocused_s` (Sekunden der Messung ohne Fensterfokus, auch je Szene).
 - **Rückfall**: Lässt sich Modern nicht starten (Selbsttest, Manifest, Renderer fehlt), endet der Test sofort mit
   `"fallback": <Grund>`, ohne Szenen und mit dem Vorschlag Arcade – und schreibt die Datei trotzdem (das *ist* das
   Ergebnis für diesen Rechner). Ein Abbruch schreibt nichts.

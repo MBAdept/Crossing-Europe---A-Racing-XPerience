@@ -25,8 +25,12 @@ extends Node
 ## Fallback: when the session cannot draw the scene in Modern (render self-test failed, model manifest broken, the
 ## renderer cannot be created) it falls back to Arcade by itself; the test then ends at once with "fallback":
 ## <reason>, no scenes and "suggested_mode": "arcade" – and still writes the file (that IS the result for this
-## machine). Esc / gamepad B, a lost window focus (the race pauses) or a scene that never goes live end the test
-## with "aborted" / "error"; nothing is written then.
+## machine). Esc / gamepad B, a race that pauses itself (standby) or a scene that never goes live end the test with
+## "aborted" / "error"; nothing is written then. A window without focus does not end it (the autopilot's race does not
+## pause): the frame cap of an unfocused window (FrameCap) is suspended for the test, and the time measured without
+## focus is kept per scene ("unfocused_s") – the window system may throttle a window in the background. From
+## Gfx.BENCH_UNFOCUSED_NOTE_S on, a "slow" / "too_slow" verdict suggests no step down (the result page asks for a
+## run with the game in front).
 ##
 ## Result (version 1; keys of the contract first, then additions):
 ##   {"version": 1, "date", "adapter", "api", "tier", "preset", "quality": {shadows, details, scale, aa, effects},
@@ -35,7 +39,8 @@ extends Node
 ##    "draw_calls_shadow", "primitives_shadow", "frame_draw_calls", "frame_primitives", "sim_ms", "prepare_s",
 ##    "video_mem_mb"}], "suggested_preset",
 ##    + "suggested_mode", "verdict", "worst_scene", "headroom", "target_ms", "refresh_hz", "vsync", "seconds",
-##    "game_version", "os", "cpu", "cpu_threads", "vendor", "driver", "renderer_stub", "fallback", "aborted", "error"}
+##    "game_version", "os", "cpu", "cpu_threads", "vendor", "driver", "renderer_stub", "fallback", "aborted", "error",
+##    "unfocused_s" (also per scene)}
 ## Nothing here feeds back into the simulation (Rule 3); the sound profile is not read (Rule 4).
 
 signal progress(scene_id: String, p01: float)   ## p01 = progress of the whole test, 0..1
@@ -75,6 +80,7 @@ var _last_us := 0
 var _frame_ms := PackedFloat32Array()
 var _long_frames: Array = []         ## [frame ms, renderer ms, simulation ms, stage km] – the LONG_FRAMES longest
 var _cum_us := Vector2i.ZERO         ## renderer and simulation time so far (µs) at the previous frame
+var _unfocused_s := 0.0              ## measured time of the scene while the window had no focus
 var _perf0: Dictionary = {}
 var _counters: Dictionary = {}       ## key -> [sum, samples, max]
 var _next_counter_us := 0
@@ -306,6 +312,7 @@ func _process(_delta: float) -> void:
 				_next_counter_us = now
 				_perf0 = _perf()
 				_cum_us = _cumulative_us()
+				_unfocused_s = 0.0
 		Phase.MEASURING:
 			var frame_ms := float(now - _last_us) / 1000.0
 			_frame_ms.append(frame_ms)
@@ -313,6 +320,8 @@ func _process(_delta: float) -> void:
 			_note_long_frame(frame_ms, float(cum.x - _cum_us.x) / 1000.0, float(cum.y - _cum_us.y) / 1000.0)
 			_cum_us = cum
 			_last_us = now
+			if FrameCap.held("focus"):
+				_unfocused_s += frame_ms / 1000.0
 			if now >= _next_counter_us:
 				_next_counter_us = now + int(COUNTER_EVERY_S * 1000000.0)
 				_sample_counters()
@@ -462,6 +471,8 @@ func _scene_result(sc: Dictionary, measured_s: float) -> Dictionary:
 		# of each part of the streamer's update ("trash", "path", "free", "wanted", "collect", "warm", "commit")
 		"long_frames": long_frames_sorted(_long_frames),
 		"streamer_ms_max_by": (p1.get("streamer", {}) as Dictionary).get("update_ms_max", {}),
+		# the user's test of 29.11. (Alt+Tab in the first scene): the time without focus, where the system may throttle
+		"unfocused_s": snappedf(_unfocused_s, 0.01),
 	}
 
 
@@ -499,6 +510,7 @@ static func _max_by(by: Variant) -> Dictionary:
 
 ## V-Sync and the frame cap off for the test (restored by _restore()).
 func _unthrottle() -> void:
+	FrameCap.suspend(true)   # first: it gives back a cap it holds, which is then the limit to restore
 	_max_fps_before = Engine.max_fps
 	Engine.max_fps = 0
 	if DisplayServer.get_name() != "headless" and OS.get_cmdline_args().find("--write-movie") < 0:
@@ -512,9 +524,10 @@ func _restore() -> void:
 		DisplayServer.window_set_vsync_mode(_vsync_before as DisplayServer.VSyncMode)
 		_vsync_before = -1
 	if _max_fps_before >= 0:
-		if Engine.max_fps == 0:   # nobody else (FrameCap of a window without focus) has set a cap meanwhile
+		if Engine.max_fps == 0:   # nobody else has set a cap meanwhile
 			Engine.max_fps = _max_fps_before
 		_max_fps_before = -1
+	FrameCap.suspend(false)      # a window still without focus is capped again
 
 
 func _exit_tree() -> void:
@@ -549,6 +562,7 @@ func _end(extra: Dictionary) -> void:
 	result["suggested_mode"] = str(sug["suggested_mode"])
 	result["worst_scene"] = str(sug["worst"])
 	result["headroom"] = snappedf(float(sug["headroom"]), 0.01)
+	note_unfocused(result)
 	if str(result.get("fallback", "")) != "":
 		result["suggested_mode"] = Gfx.ARCADE   # Modern does not start on this machine
 	# written: a complete run, and a run that ended because Modern does not start here (that is the finding)
@@ -563,6 +577,21 @@ func _end(extra: Dictionary) -> void:
 	result["written"] = written
 	_free_own_scene()
 	finished.emit(result)
+
+
+## The time a result's scenes were measured without window focus ("unfocused_s", summed); from
+## Gfx.BENCH_UNFOCUSED_NOTE_S on, a "slow" / "too_slow" verdict suggests no step down – the window system may have
+## throttled the window in the background (the result page asks for another run). Pure (unit test).
+static func note_unfocused(res: Dictionary) -> void:
+	var away := 0.0
+	for r: Variant in res.get("scenes", []):
+		if r is Dictionary:
+			away += float((r as Dictionary).get("unfocused_s", 0.0))
+	res["unfocused_s"] = snappedf(away, 0.01)
+	var v := str(res.get("verdict", ""))
+	if away >= Gfx.BENCH_UNFOCUSED_NOTE_S and (v == "slow" or v == "too_slow"):
+		res["suggested_preset"] = str(res.get("preset", ""))
+		res["suggested_mode"] = Gfx.MODERN
 
 
 ## Writes a result as indented JSON (readable for the player who sends it in). Returns false if writing failed.

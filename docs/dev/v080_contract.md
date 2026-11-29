@@ -2293,3 +2293,18 @@ KRITIK-R / AU-R2)**
   instances left at exit (`--verbose`).
 - Open: the user's Leistungstest files from the Deck with test build 3 (which predates the hitch fixes) – what is
   left of the long frame and the script time there decides whether the vehicles are trimmed further.
+
+**A-41 Leistungstest with the window in the background (lead, wave 8, after the user's test of 29.11.)**
+- The user's Leistungstest of test build 3 on Linux (Radeon RX 9070 XT, 2560 × 1440, "Hoch"): the first scene ran at
+  a median of 1.74 ms per frame, then every frame took exactly 33.3 ms (scenes 2 and 3: 30.0 fps, script 0.8 ms) –
+  the window had lost its focus and `FrameCap` (30 fps for a window without focus, for the battery) capped the test;
+  the verdict said "slow, suggestion Mittel". The same build under Wine on that PC with the window in front: 417–492
+  fps with "Mittel", suggestion "Hoch".
+- §4.8 changed: a lost focus does not end the test (the doc said it did – the autopilot's race never pauses). The
+  frame cap of an unfocused window is suspended while the test runs (`FrameCap.suspend()`, `held()`); the time
+  measured without focus is in the result (`unfocused_s` per scene and in total – the window system may throttle a
+  window in the background); from `Gfx.BENCH_UNFOCUSED_NOTE_S` (1 s) a "slow" / "too_slow" verdict suggests no step
+  down (`ModernBenchmark.note_unfocused()`), and the result page says „Kein sicheres Ergebnis: Das Spiel war … s im
+  Hintergrund.“ with a request to run it again in front. An "ok" verdict stays (a throttled window can only look
+  slower). Tests: `test_gfx_ui` (suspend and resume, the verdict), `check_benchmark` „fokus“ (focus lost while a
+  scene is measured).

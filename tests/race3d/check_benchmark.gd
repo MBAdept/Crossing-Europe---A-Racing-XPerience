@@ -34,7 +34,8 @@ func _initialize() -> void:
 ## PERF (wave 8): the longest frames ([frame ms, renderer ms, simulation ms, km], at most 5, the longest first, the
 ## first one the scene's frame_ms_max; the renderer's and the simulation's share are measured inside the frame, so
 ## together they are never longer than it), the streamer's parts and the mean time of the renderer's parts are in
-## every scene's result.
+## every scene's result. A window that loses its focus during the test ("fokus") does not end it: the frame cap of
+## an unfocused window is suspended for the test and the time without focus is in the result ("unfocused_s").
 func _diagnosis_ok(d: Dictionary) -> bool:
 	var lf: Variant = d.get("long_frames")
 	if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 5 or not (d.get("streamer_ms_max_by") is Dictionary) \
@@ -187,6 +188,29 @@ func _run() -> void:
 		and bool(setup.get("autopilot", false)) and int(setup.get("seed", -1)) == 23,
 		"%d Szene(n), Fehler '%s', setup.gfx %s, Seed %d" % [sel.size(), _result.get("error", ""), setup.get("gfx", ""),
 			int(setup.get("seed", -1))])
+	# 8 – the window loses its focus while a scene is measured (the user's test of 29.11.: every frame after an Alt+Tab
+	# was capped at 33.3 ms): the test goes on, the cap of FrameCap stays off during the test, the time without focus
+	# is in the result; afterwards the window without focus is capped again – and not once it has its focus back
+	FrameCap.test_usable = true
+	await _start(["autobahn"], {"seconds": 1.5, "quit": false})
+	var tb := Time.get_ticks_msec()
+	var runner: Variant = _gf.get("benchmark")
+	while Time.get_ticks_msec() - tb < 60000 and runner is Node and is_instance_valid(runner) and int((runner as Node).get("phase")) != 3:
+		await process_frame
+	_gf.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _frames(3)
+	var cap_during := Engine.max_fps
+	await _wait_done(60.0)
+	var cap_after := Engine.max_fps
+	_gf.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	var cap_back := Engine.max_fps
+	FrameCap.test_usable = false
+	var sc0: Dictionary = (_result.get("scenes", [{}]) as Array)[0] if not (_result.get("scenes", []) as Array).is_empty() else {}
+	_check("fokus", not bool(_result.get("aborted", true)) and float(sc0.get("unfocused_s", 0.0)) > 0.0
+		and float(_result.get("unfocused_s", 0.0)) > 0.0 and cap_during == max_fps_before and cap_after == FrameCap.IDLE_FPS
+		and cap_back == max_fps_before,
+		"abgebrochen %s, ohne Fokus %.2f s, Grenze im Test %d, danach %d, Fokus zurück %d" % [_result.get("aborted", "?"),
+			float(sc0.get("unfocused_s", 0.0)), cap_during, cap_after, cap_back])
 	_remove(OUT)
 	_remove(FILE)
 	_finish()
