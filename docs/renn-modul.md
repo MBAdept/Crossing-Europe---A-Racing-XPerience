@@ -220,6 +220,11 @@ nähere Hintergrundebenen drehen sich etwas schneller (Parallaxe).
   Richtungen) 1 295 Schilder auf 24 160 km = 5,4 je 100 km, höchstens 11 je 100 km (Kassel – Würzburg ab Würzburg),
   flache Etappen keine (v0.6.0, Faktor 12); v0.7.0 (Faktor 10, also ein Fünftel mehr Straße je km): 1 947 auf
   29 400 km = 6,6 je 100 km, höchstens 12,9 je 100 km (Dortmund – Frankfurt ab Frankfurt), 7 flache Etappen ohne.
+  v0.8.0 (PERF, Welle 8): Die Entscheidung liest die Höhen und Lagen der betroffenen Segmente einmal in gepackte
+  Felder (`_fill_sight()`) und prüft auf ihnen mit derselben Rechnung in derselben Reihenfolge (`_sees_filled()`) –
+  dieselben Schilder (Fingerabdruck aller Segmente und Sprites der 128 Etappenrichtungen vorher = nachher, weiter
+  1 947), etwa dreimal so schnell (je Kuppe im Median 1,2 statt 3,7 ms; sie fiel in das Bild, dessen Pfad das Segment
+  nach der Kuppe erzeugte, und war die wiederkehrende Spitze des Streamers „path“).
 - **Spuren**: Autobahn 3, Landstraße 2, Stadt 2 (`road.lanes`). Wechsel über `road.lane_transition_m` weich
   (`lanes_at` gebrochen); `lane_count_at` meldet dem Verkehr schon vor und während des Übergangs die kleinere Zahl.
 - **Tankspur**: `fuel_lane_factor` 0..1 mit `road.fuel_lane_taper_m` Ein-/Ausfädelung; `fuel_lane_at` nur bei ganz offener

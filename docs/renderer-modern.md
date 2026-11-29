@@ -234,6 +234,18 @@ höchstens `commits_per_frame` (1). Das erste `update()` nach dem Start oder ein
 sofort (hinter dem Ladebild). Mit `sync = true` (`--gfx-sync`, Tests) baut und hängt jedes `update()` alles sofort im
 Hauptthread ein – das Ergebnis hängt dann nur von der Kameraposition ab.
 
+Vorberechnete Reihen (PERF, Welle 8): Ein Bild ohne Einsammeln und Einhängen rechnet nach dem Sichtkorridor
+(`_warm_corridor()`) die Geländereihen und Hüllenbreiten der nächsten Stücke vor (`_warm_rows()`, höchstens
+`ROWS_WARM_US` = 0,4 ms): ein gewünschtes, noch nicht eingesammeltes Stück, dann die zwei hinter dem fernsten
+gewünschten – ein Stück wird gewünscht, wenn die Kamera vorrückt, und im selben Bild eingesammelt. Nur wo Korridor und
+Pfad schon reichen (es rechnet nie Korridor und verlängert nie den Pfad; am Ende der Etappe gibt es keine Straße mehr,
+auf die zu warten wäre). `TerrainProfile.rows()` kopiert vorberechnete Reihen (`warm_rows()` legt sie in den
+Zeilen-Cache von `_row()`, der jetzt auch die Hülle hält; `envelope_width()` ist je Reihe in float64 gespeichert) –
+dasselbe `_compute()` mit demselben Talboden, also dasselbe Stück, wann immer seine Reihen gerechnet wurden
+(3 060 Stücke aus 14 Etappenrichtungen Byte für Byte verglichen, mit der Kürzungsregel des Streamers;
+`test_rows_warm_equals_cold`). Nach dem Laden kommt jedes Stück aus dem Cache; das Einsammeln eines Stücks fiel
+(VM headless, „Steam Deck“) von höchstens 1,9–4,4 ms auf 1,0–1,5 ms.
+
 Kamerasprünge: liegt die Kamera noch im integrierten Pfad, läuft der Streamer weiter; liegt sie dahinter, baut er
 neu auf. Liegt sie hinter allem, was die `Track` noch hält (rückwärts gibt es nichts), bleibt die älteste Straße
 geladen. `snapshot()` liefert einfache Daten für `debug_snapshot()` (Stücke mit `index`, `seg_a`, `seg_b`, `state`,
