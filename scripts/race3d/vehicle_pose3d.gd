@@ -19,6 +19,9 @@ const TUNNEL_FADE_FROM_M := 12.0
 const LOD_HYSTERESIS := 0.05
 ## Lamp roles of the manifest (lights[].role) that make a flare.
 const FLARE_ROLES: Array[String] = ["tail", "brake", "ind_l", "ind_r", "beacon_a", "beacon_b", "head", "marker"]
+## Codes of the flare points' roles (flare_points() roles; PERF: the per-frame loop of layers/vehicles.gd compares an int,
+## not the role's name): the index in this list, -1 = no glow law.
+const ROLE_CODES: Array[String] = ["rear", "tail", "brake", "ind_l", "ind_r", "beacon_a", "beacon_b", "head", "marker"]
 ## A tail and a brake anchor closer than this are one rear lamp (one glow, as in Arcade).
 const REAR_MERGE_M := 0.25
 ## Kinds of a flare (custom data .w of the flare MultiMesh, flare.gdshader).
@@ -224,27 +227,32 @@ static func lamp_b(car: Dictionary, in_tunnel: bool) -> Vector4:
 ## "tail", "brake" (a lamp of its own, e.g. the third brake light), "ind_l", "ind_r", "beacon_a", "beacon_b",
 ## "head", "marker".
 static func flare_params(role: String, a: Vector4, b: Vector4, lights: float) -> Vector4:
-	match role:
-		"rear":
+	return flare_params_code(ROLE_CODES.find(role), a, b, lights)
+
+
+## flare_params() for a role's code (ROLE_CODES index).
+static func flare_params_code(code: int, a: Vector4, b: Vector4, lights: float) -> Vector4:
+	match code:
+		0:   # rear
 			return Vector4(clampf(a.x * lights * 0.9 + a.y * (0.35 + 0.4 * lights), 0.0, 1.0),
 				REAR_GLOW_R + a.y * REAR_GLOW_BRAKE_R + lights * REAR_GLOW_NIGHT_R, REAR_GLOW_MIN_PX, KIND_GLOW)
-		"tail":
+		1:   # tail
 			return Vector4(clampf(a.x * lights * 0.9, 0.0, 1.0), REAR_GLOW_R + lights * REAR_GLOW_NIGHT_R, REAR_GLOW_MIN_PX,
 				KIND_GLOW)
-		"brake":
+		2:   # brake
 			return Vector4(clampf(a.y * (0.35 + 0.4 * lights), 0.0, 1.0),
 				(REAR_GLOW_R + REAR_GLOW_BRAKE_R + lights * REAR_GLOW_NIGHT_R) * 0.7, REAR_GLOW_MIN_PX, KIND_GLOW)
-		"ind_l", "ind_r":
-			var on := a.z if role == "ind_l" else a.w
+		3, 4:   # ind_l, ind_r
+			var on := a.z if code == 3 else a.w
 			return Vector4(on * (0.75 + 0.2 * lights), INDICATOR_GLOW_DAY + INDICATOR_GLOW_NIGHT * lights,
 				INDICATOR_MIN_GLOW_PX + lights, KIND_INDICATOR)
-		"beacon_a":
+		5:   # beacon_a
 			return Vector4(b.z * 0.7, 1.2 + lights, 3.0, KIND_GLOW)
-		"beacon_b":
+		6:   # beacon_b
 			return Vector4(b.w * 0.45, 1.2 + lights, 3.0, KIND_GLOW)
-		"head":
+		7:   # head
 			return Vector4(b.x * lights * 0.8, 0.45 + 0.25 * lights, 2.0, KIND_GLOW)
-		"marker":
+		8:   # marker
 			return Vector4(a.x * lights * 0.7, 0.22 + 0.12 * lights, 1.5, KIND_GLOW)
 	return Vector4.ZERO
 
@@ -253,11 +261,16 @@ static func flare_params(role: String, a: Vector4, b: Vector4, lights: float) ->
 ## flare point's role, a = lamp_a (its y is the brake level), lights = the palette's lights (0 by day, 1 at night: the
 ## brake gain fades to its night share), dist_m = the car's distance from the camera (the night share, see above).
 static func model_glow_gain(role: String, a: Vector4, lights: float = 0.0, dist_m: float = 0.0) -> float:
-	match role:
-		"rear", "brake":
+	return model_glow_gain_code(ROLE_CODES.find(role), a, lights, dist_m)
+
+
+## model_glow_gain() for a role's code (ROLE_CODES index).
+static func model_glow_gain_code(code: int, a: Vector4, lights: float = 0.0, dist_m: float = 0.0) -> float:
+	match code:
+		0, 2:   # rear, brake
 			return 1.0 + (MODEL_BRAKE_GAIN - 1.0) * lerpf(1.0, brake_night_share(dist_m), clampf(lights, 0.0, 1.0)) \
 				* clampf(a.y, 0.0, 1.0)
-		"beacon_a", "beacon_b":
+		5, 6:   # beacon_a, beacon_b
 			return MODEL_BEACON_GAIN
 	return 1.0
 

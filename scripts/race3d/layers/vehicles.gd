@@ -130,6 +130,19 @@ class Car:
 	var xf_t0 := 0.0                       ## view time the cross-fade began
 	var xf_t := 0.0                        ## its progress, 0..1 (0 without one)
 
+## A flare point of a set (_set_info), typed for the loop of every frame (_add_flares; PERF): no dictionary look-ups
+## and no role names compared per point and frame.
+class FlarePoint:
+	var code := -1                  ## VehiclePose3D.ROLE_CODES index of its role
+	var pos := Vector3.ZERO         ## model space
+	var dir := Vector3.BACK         ## unit, model space
+	var local := Vector3.ZERO       ## where its glow sits: pos + dir × FLARE_OFFSET_M
+	var color := Color.WHITE
+	var lamp_r := 0.1               ## half its size (m)
+	var light_alpha := false        ## indicators, head lamps, markers: they fade with the lights' alpha
+	var beacon := false
+	var streak := false             ## a rear, tail or brake lamp above 0.1 m: its reflection on a wet road
+
 var _renderer: Node
 var _mats: ModernMaterials
 var _levels: Dictionary = {}
@@ -380,7 +393,7 @@ func _lods_wanted() -> Array:
 	return ["lod0", "lod1", "lod2", "shadow"]
 
 
-## What the layer knows about a set: {"model_id", "model", "box": bool, "points": flare points, "obj": size,
+## What the layer knows about a set: {"model_id", "model", "box": bool, "points": its FlarePoints, "obj": size,
 ## "wheelbase"}; cached.
 func _set_info(set_id: String) -> Dictionary:
 	var c: Variant = _set_cache.get(set_id)
@@ -409,15 +422,27 @@ func _set_info(set_id: String) -> Dictionary:
 			_standin_warned[set_id] = true
 			push_warning("Fahrzeuge: Bild von %s nicht vorbereitet – Ersatzkasten statt Ladens während der Fahrt" % set_id)
 	var pts := VehiclePose3D.flare_points(lights)
-	var rear_pts: Array = []
+	var all_pts: Array[FlarePoint] = []
+	var rear_pts: Array[FlarePoint] = []
 	var known := true
 	for p: Dictionary in pts:
-		p["code"] = _role_code(str(p["role"]))
-		known = known and int(p["code"]) >= 0
+		var role := str(p["role"])
+		var fp := FlarePoint.new()
+		fp.code = _role_code(role)
+		fp.pos = p["pos"]
+		fp.dir = p["dir"]
+		fp.local = fp.pos + fp.dir * FLARE_OFFSET_M
+		fp.color = p["color"]
+		fp.lamp_r = float(p["size"]) * 0.5
+		fp.light_alpha = role == "ind_l" or role == "ind_r" or role == "head" or role == "marker"
+		fp.beacon = role.begins_with("beacon")
+		fp.streak = (role == "rear" or role == "tail" or role == "brake") and fp.pos.y > 0.1
+		known = known and fp.code >= 0
+		all_pts.append(fp)
 		# the glows Arcade draws over its picture: rear lamps (they look backwards, model +Z) and beacons
-		if str(p["role"]).begins_with("beacon") or (p["dir"] as Vector3).z > 0.0:
-			rear_pts.append(p)
-	info["points"] = pts
+		if fp.beacon or fp.dir.z > 0.0:
+			rear_pts.append(fp)
+	info["points"] = all_pts
 	info["points_rear"] = rear_pts
 	info["codes_known"] = known
 	var lv := VehiclePose3D.lod_levels(model)
@@ -1017,7 +1042,7 @@ static func _lamp_level(code: int, la: Vector4, lb: Vector4, lights: float) -> f
 
 
 static func _role_code(role: String) -> int:
-	return ["rear", "tail", "brake", "ind_l", "ind_r", "beacon_a", "beacon_b", "head", "marker"].find(role)
+	return VehiclePose3D.ROLE_CODES.find(role)
 
 
 ## Flares of a car: every flare point whose glow has strength; position along the lamp's direction, in the pose of
@@ -1027,37 +1052,37 @@ func _add_flares(car: Car, info: Dictionary, la: Vector4, lb: Vector4, lights: f
 	# nothing switched on (most cars by day): every lamp of a known role is dark (_lamp_level 0) – no loop
 	if la == Vector4.ZERO and lb == Vector4.ZERO and bool(info.get("codes_known", false)):
 		return
-	var pts: Array = info["points_rear"] if car.flare_ref > 0.0 else info["points"]
+	var pts: Array[FlarePoint] = info["points_rear"] if car.flare_ref > 0.0 else info["points"]
 	var prof_done := false
-	for p: Dictionary in pts:
-		if _lamp_level(int(p["code"]), la, lb, lights) <= 0.0:
+	# FIX-M2/RINT-M2: the lamps of a model (not of a sprite stand-in) – the same for every point of the car
+	var model_gain := car.flare_ref <= 0.0 and not bool(info.get("box", false)) and car.lod != VehicleStandIn.KIND_BOX
+	var cam_dist := car.pose.origin.distance_to(_cam_tr.origin) if model_gain else 0.0
+	for p: FlarePoint in pts:
+		if _lamp_level(p.code, la, lb, lights) <= 0.0:
 			continue          # dark: no need for the full glow law
-		var role: String = p["role"]
-		var fp := VehiclePose3D.flare_params(role, la, lb, lights)
+		var fp := VehiclePose3D.flare_params_code(p.code, la, lb, lights)
 		if fp.x <= 0.004:
 			continue
-		var a := light_alpha if (role == "ind_l" or role == "ind_r" or role == "head" or role == "marker") else alpha
+		var a := light_alpha if p.light_alpha else alpha
 		var s := fp.x * a
 		if s <= 0.004:
 			continue
-		if car.flare_ref <= 0.0 and not bool(info.get("box", false)) and car.lod != VehicleStandIn.KIND_BOX:
-			s *= VehiclePose3D.model_glow_gain(role, la, lights, car.pose.origin.distance_to(_cam_tr.origin))   # FIX-M2/RINT-M2
-		var local: Vector3 = (p["pos"] as Vector3) + (p["dir"] as Vector3) * FLARE_OFFSET_M
+		if model_gain:
+			s *= VehiclePose3D.model_glow_gain_code(p.code, la, lights, cam_dist)
 		var t := car.pose
 		if not car.groups.is_empty():
-			t = _unit_of(car, local)
-		var pos := t * local
-		var dir := (t.basis * (p["dir"] as Vector3)).normalized()
-		var col: Color = p["color"]
+			t = _unit_of(car, p.local)
+		var pos := t * p.local
+		var dir := (t.basis * p.dir).normalized()
 		var k := fp.y
-		var lamp_r := float(p["size"]) * 0.5
+		var lamp_r := p.lamp_r
 		if car.flare_ref > 0.0:
 			# a sprite stand-in is a picture at the depth flare_ref: Arcade draws the glows of its rear lamps and
 			# beacons over it and none of lamps that look away (head lamps, front indicators – the picture has no
 			# body to hide them, its glass may be clear). A glow that lies behind the picture goes in front of it
 			# along the ray to the eye, its radius factors scaled so it keeps its size on the screen.
 			var to_eye := _cam_tr.origin - pos
-			if not role.begins_with("beacon") and dir.dot(to_eye) <= 0.0:
+			if not p.beacon and dir.dot(to_eye) <= 0.0:
 				continue
 			var v := _cam_inv * pos
 			var lim := car.flare_ref - FLARE_PICTURE_GAP_M
@@ -1066,14 +1091,14 @@ func _add_flares(car: Car, info: Dictionary, la: Vector4, lb: Vector4, lights: f
 				pos = _cam_tr * (v * kk)
 				k *= kk
 				lamp_r *= kk
-		_put_flare(pos, dir, col, s, k, fp.z, fp.w, lamp_r)
-		if _wet > 0.0 and (role == "rear" or role == "tail" or role == "brake") and (p["pos"] as Vector3).y > 0.1:
+		_put_flare(pos, dir, p.color, s, k, fp.z, fp.w, lamp_r)
+		if _wet > 0.0 and p.streak:
 			# the lamp's reflection on the wet road (its height above the car's ground: the model-space y), along the
 			# road from the car's rear (car.z) to the camera – one profile for all lamps of the car
 			if not prof_done and _path != null:
 				Flares.road_profile(_path, car.z, _cam_z, _path.z_min(), float(_path.last()) * _path.seg_len, _prof)
 				prof_done = true
-			_put_streak(pos, col, s, lamp_r, (p["pos"] as Vector3).y, (pos - _cam_origin).length(), _prof)
+			_put_streak(pos, p.color, s, lamp_r, p.pos.y, (pos - _cam_origin).length(), _prof)
 
 
 ## World transform of the articulated unit a model-space point belongs to (the last unit whose pivot lies ahead of

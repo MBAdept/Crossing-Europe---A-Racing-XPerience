@@ -21,6 +21,10 @@ const STATIC_NEAR_PX := 6.0          ## lamp geometry this large on screen: only
 const STATIC_FAR_PX := 1.0           ## … this small: the whole glow
 const STATIC_HALO := 0.35            ## halo share near the camera
 const STATIC_SEEN := 10              ## FIX-RINT (B-01): index of the "parent was in the tree" flag in a _static entry
+const STATIC_CENTRE := 11            ## PERF: index of the centre of the entry's lamps (world, with the positions)
+const STATIC_RADIUS := 12            ## PERF: … and of the radius round it that holds every one of them
+const CULL_MARGIN_M := 1.0           ## PERF: added to that radius (rounding of the camera transform)
+const STATIC_HAS_ON := 13            ## PERF: index of "a lamp of the entry has the role on" (it glows by day too)
 ## Arcade's glow of a street lamp (RoadRenderer._streetlight: radius max(3 px, 2.4 m), colour (1, 0.75, 0.4), alpha
 ## 0.5 x lights): every lamp that looks down onto a light pool (street and canopy lamps) gets it as a second flare at
 ## its head, scaled by its energy against a street lamp's (RINT-B: the heads lacked Arcade's warm halo at night)
@@ -187,9 +191,13 @@ func add_static(parent: Node3D, lamps: Array) -> void:
 	if list.is_empty():
 		return
 	# [parent, lamps, transform, positions, directions, positions valid, drops, drop z (_drop_of), profiles, profile z
-	# (_lamp_profile), parent was in the tree (STATIC_SEEN)]
+	# (_lamp_profile), parent was in the tree (STATIC_SEEN), centre and radius of the lamps (STATIC_CENTRE, STATIC_RADIUS),
+	# a lamp with the role "on" (STATIC_HAS_ON)]
+	var has_on := false
+	for l: Dictionary in list:
+		has_on = has_on or str(l.get("role", "lights")) == "on"
 	_static.append([parent, list, Transform3D(), PackedVector3Array(), PackedVector3Array(), false, null, null, null,
-			null, false])
+			null, false, Vector3.ZERO, 0.0, has_on])
 	_static_count += list.size()
 
 
@@ -255,6 +263,8 @@ func _add_statics(view: Dictionary) -> void:
 		return
 	var cam_t := cam.global_transform if cam.is_inside_tree() else cam.transform
 	var cam_inv := cam_t.affine_inverse()
+	var rigid := absf(cam_inv.basis.get_scale().length_squared() - 3.0) < 1.0e-3   # the cull below needs it
+	var dark := night <= 0.01 and not in_tunnel
 	var i := 0
 	while i < _static.size():
 		var e: Array = _static[i]
@@ -269,6 +279,11 @@ func _add_statics(view: Dictionary) -> void:
 			i += 1
 			continue
 		e[STATIC_SEEN] = true
+		if dark and not bool(e[STATIC_HAS_ON]):
+			# PERF: by day outside a tunnel only a lamp with the role "on" glows (the "on" of the loop below is the
+			# night for every other role) – the tunnel and street lamps of the window cost one test per entry
+			i += 1
+			continue
 		var parent: Node3D = pv
 		var gt := parent.global_transform
 		var lamps: Array = e[1]
@@ -287,6 +302,24 @@ func _add_statics(view: Dictionary) -> void:
 			e[3] = ps
 			e[4] = ds
 			e[5] = true
+			var centre := Vector3.ZERO
+			for q: Vector3 in ps:
+				centre += q
+			centre /= float(ps.size())
+			var radius := 0.0
+			for q: Vector3 in ps:
+				radius = maxf(radius, centre.distance_to(q))
+			e[STATIC_CENTRE] = centre
+			e[STATIC_RADIUS] = radius
+		# PERF: no lamp of the entry can pass the depth and fade tests below when the sphere round all of them lies
+		# behind the camera or beyond the fade (the camera is rigid: a lamp's depth differs from the centre's by at
+		# most its distance from it; the fade never grows with the depth) – the lamps of chunks behind the car and
+		# of those loaded far beyond the visibility cost one test, not one per lamp
+		var c_depth := -(cam_inv * (e[STATIC_CENTRE] as Vector3)).z
+		var c_r := float(e[STATIC_RADIUS]) + CULL_MARGIN_M
+		if rigid and (c_depth + c_r <= 0.5 or VehiclePose3D.fade(c_depth - c_r, vis, _fog_frac, in_tunnel, 260.0) <= 0.01):
+			i += 1
+			continue
 		var pos: PackedVector3Array = e[3]
 		var dirs: PackedVector3Array = e[4]
 		for j in lamps.size():
