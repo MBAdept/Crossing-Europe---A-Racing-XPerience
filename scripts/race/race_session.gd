@@ -1370,6 +1370,12 @@ func watchdog_verdict() -> String:
 	return str((renderer.call(&"perf_stats") as Dictionary).get("watchdog", ""))
 
 
+## Time of every simulation step so far (µs, only grows): the Leistungstest takes the difference from frame to frame
+## to know the simulation's share of one long frame (long_frames).
+func sim_us_total() -> int:
+	return _sim_us_sum
+
+
 ## Simulation and render timing (for tests/race/run_stage.gd and --perf), plus drive_stats as "drive".
 func perf_stats() -> Dictionary:
 	var r: Dictionary = renderer.perf_stats() if renderer != null else {}

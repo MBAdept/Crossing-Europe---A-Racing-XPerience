@@ -2252,7 +2252,9 @@ KRITIK-R / AU-R2)**
   direction; `-- --full` all 130 (green on w7: 390 drives, no hole, +0, 1015 s). A single `--stage=` still fills the
   shared caches during the leak pass (bounded: +65 objects over six rounds, then flat).
 - Leistungstest file (§4.8, fields added, none changed): per scene `long_frames` (the five longest frames,
-  `[frame ms, process ms, physics ms, km]`, longest first), `streamer_ms_max_by` (ChunkStreamer.update() parts
+  `[frame ms, renderer ms, simulation ms, km]`, longest first; the renderer's and the simulation's own running
+  totals differenced from frame to frame – exactly that frame; not Performance.TIME_PROCESS / TIME_PHYSICS_PROCESS,
+  which the engine sets once a second to the longest step of that second and whose process time includes drawing), `streamer_ms_max_by` (ChunkStreamer.update() parts
   `trash, path, free, wanted, collect, warm, commit`), `hooks_ms_avg` (mean per renderer part over the measured
   window; the parts add up to `script_ms`), `texture_mem_mb`, `buffer_mem_mb` (the §6 W8 budget is 260 MB of
   textures – `video_mem_mb` also counts buffers and render targets). For PERF (wave 8): the Deck's ZS2 hitch (one

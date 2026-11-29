@@ -31,9 +31,10 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-## PERF (wave 8): the longest frames ([frame ms, process ms, physics ms, km], at most 5, the longest first, the first
-## one the scene's frame_ms_max), the streamer's parts and the mean time of the renderer's parts are in every scene's
-## result.
+## PERF (wave 8): the longest frames ([frame ms, renderer ms, simulation ms, km], at most 5, the longest first, the
+## first one the scene's frame_ms_max; the renderer's and the simulation's share are measured inside the frame, so
+## together they are never longer than it), the streamer's parts and the mean time of the renderer's parts are in
+## every scene's result.
 func _diagnosis_ok(d: Dictionary) -> bool:
 	var lf: Variant = d.get("long_frames")
 	if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 5 or not (d.get("streamer_ms_max_by") is Dictionary) \
@@ -42,6 +43,9 @@ func _diagnosis_ok(d: Dictionary) -> bool:
 	var prev := INF
 	for e: Variant in lf:
 		if not (e is Array) or (e as Array).size() != 4 or float((e as Array)[0]) > prev:
+			return false
+		var a: Array = e
+		if float(a[1]) < 0.0 or float(a[2]) < 0.0 or float(a[1]) + float(a[2]) > float(a[0]) + 0.02:
 			return false
 		prev = float((e as Array)[0])
 	return absf(float((lf as Array)[0][0]) - float(d.get("frame_ms_max", -1.0))) <= 0.011

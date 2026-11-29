@@ -73,7 +73,8 @@ var _own_scene := false              ## this node added the scene to the tree it
 var _phase_t0 := 0                   ## ticks (µs) when the phase began
 var _last_us := 0
 var _frame_ms := PackedFloat32Array()
-var _long_frames: Array = []         ## [frame ms, process ms, physics ms, stage km] – the LONG_FRAMES longest
+var _long_frames: Array = []         ## [frame ms, renderer ms, simulation ms, stage km] – the LONG_FRAMES longest
+var _cum_us := Vector2i.ZERO         ## renderer and simulation time so far (µs) at the previous frame
 var _perf0: Dictionary = {}
 var _counters: Dictionary = {}       ## key -> [sum, samples, max]
 var _next_counter_us := 0
@@ -304,10 +305,13 @@ func _process(_delta: float) -> void:
 				_last_us = now
 				_next_counter_us = now
 				_perf0 = _perf()
+				_cum_us = _cumulative_us()
 		Phase.MEASURING:
 			var frame_ms := float(now - _last_us) / 1000.0
 			_frame_ms.append(frame_ms)
-			_note_long_frame(frame_ms)
+			var cum := _cumulative_us()
+			_note_long_frame(frame_ms, float(cum.x - _cum_us.x) / 1000.0, float(cum.y - _cum_us.y) / 1000.0)
+			_cum_us = cum
 			_last_us = now
 			if now >= _next_counter_us:
 				_next_counter_us = now + int(COUNTER_EVERY_S * 1000000.0)
@@ -343,9 +347,23 @@ func _perf() -> Dictionary:
 	return {}
 
 
-## Keeps the LONG_FRAMES longest frames. The engine's process and physics times are those of the frame that just
-## ended – the one whose length is measured here (its process step ran before it was drawn).
-func _note_long_frame(frame_ms: float) -> void:
+## Renderer and simulation time of the scene so far (µs; ModernRenderer.render_us_total(), RaceSession.sim_us_total()).
+func _cumulative_us() -> Vector2i:
+	if _scene == null or not is_instance_valid(_scene):
+		return Vector2i.ZERO
+	var r: Variant = _scene.get("renderer")
+	var ru := int((r as Object).call(&"render_us_total")) if r is Object and (r as Object).has_method(&"render_us_total") else 0
+	var su := int(_scene.call(&"sim_us_total")) if _scene.has_method(&"sim_us_total") else 0
+	return Vector2i(ru, su)
+
+
+## Keeps the LONG_FRAMES longest frames: [frame ms, renderer ms, simulation ms, stage km]. The renderer's and the
+## simulation's times are their own measurements of exactly this frame interval (the difference of their running
+## totals since the previous frame) – not Performance.TIME_PROCESS / TIME_PHYSICS_PROCESS, which the engine sets
+## only once a second to the longest step of that second (measured: a 150 ms step showed up about half a second
+## later and stayed for the next second). What is left of the frame went to the engine's drawing, the driver and
+## waiting for the graphics card (vsync is off during the test), plus the little else that runs (HUD, sound).
+func _note_long_frame(frame_ms: float, render_ms: float, sim_ms: float) -> void:
 	var low := -1
 	if _long_frames.size() >= LONG_FRAMES:
 		low = 0
@@ -355,8 +373,7 @@ func _note_long_frame(frame_ms: float) -> void:
 		if frame_ms <= float(_long_frames[low][0]):
 			return
 	var km: Variant = _scene.get("pos_km") if _scene != null and is_instance_valid(_scene) else 0.0
-	var e := [snappedf(frame_ms, 0.01), snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
-		snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01),
+	var e := [snappedf(frame_ms, 0.01), snappedf(maxf(0.0, render_ms), 0.01), snappedf(maxf(0.0, sim_ms), 0.01),
 		snappedf(float(km) if km is float else 0.0, 0.01)]
 	if low < 0:
 		_long_frames.append(e)

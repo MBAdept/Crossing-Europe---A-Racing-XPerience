@@ -767,6 +767,12 @@ func _viewport_size() -> Vector2:
 ## (0 headless); frame_ms_* = wall clock between the last render() calls, start_frame_ms_* the first 30 s of the
 ## stage, watchdog* the verdict of the countdown (perf_probe.gd). perf() of the hooks is merged in: numbers add up
 ## (lights_omni, lights_spot, vehicles, instances, fallback_sets … start at 0 here).
+## GDScript time of every render() since the stage was prepared (µs, only grows): the Leistungstest takes the
+## difference from frame to frame to know the renderer's share of one long frame (long_frames). Cheap – no counters.
+func render_us_total() -> int:
+	return _render_us
+
+
 func perf_stats() -> Dictionary:
 	var n := maxf(1.0, float(_frames))
 	var st: Dictionary = streamer.stats() if streamer != null else {}

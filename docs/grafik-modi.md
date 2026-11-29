@@ -222,10 +222,14 @@ Modern-Renderer, den der Build enthält. V-Sync und Bildbegrenzung sind während
   `video_mem_mb` (davon `texture_mem_mb` Texturen und `buffer_mem_mb` Puffer, seit Welle 8), zur Ursache von Stößen `script_ms_max`, `hooks_ms_max` (längste Zeit je Teil des Renderers; seit Welle 8 auch `hooks_ms_avg`, das Mittel je
   Teil im Messfenster – wohin `script_ms` geht),
   `chunk_commit_ms_max`, `collect_ms_max_by` / `commit_ms_max_by` (je Builder), `spikes` (Teile eines Bildes über
-  8 ms mit km), seit Welle 8 `long_frames` (die fünf längsten Bilder als `[Bild-ms, Skript-ms, Physik-ms, km]`,
-  Skript und Physik aus Godots Zeitmessung des Bildes davor – was davon fehlt, lag beim Zeichnen, im Treiber oder in
-  der Grafikkarte; ein Skript, das auf die Grafikkarte warten muss, trägt diese Wartezeit allerdings selbst: unter
-  llvmpipe stecken die 2-s-Bilder fast ganz in der Skriptzeit) und `streamer_ms_max_by` (längste Zeit je Teil des Stück-Ladens: `trash`, `path`, `free`, `wanted`,
+  8 ms mit km), seit Welle 8 `long_frames` (die fünf längsten Bilder als `[Bild-ms, Renderer-ms, Simulation-ms,
+  km]`: Renderer (`render()`, alle Teile) und Simulation (alle Physikschritte des Bildes) messen sich selbst, der
+  Leistungstest nimmt die Differenz ihrer laufenden Summen von Bild zu Bild – also genau dieses Bild; der Rest des
+  Bildes lag beim Zeichnen der Engine, im Treiber und beim Warten auf die Grafikkarte (V-Sync ist im Test aus) und
+  im Wenigen, das sonst läuft (HUD, Klang). Nicht `Performance.TIME_PROCESS`/`TIME_PHYSICS_PROCESS`: die setzt die
+  Engine nur einmal je Sekunde auf den längsten Schritt dieser Sekunde – gemessen erschien ein 150-ms-Schritt eine
+  halbe Sekunde später und blieb eine Sekunde stehen; außerdem enthält TIME_PROCESS das Zeichnen. VM, llvmpipe,
+  Autobahn: `[183.5, 2.2, 6.3, 123.3]` – 175 ms Zeichnen in Software) und `streamer_ms_max_by` (längste Zeit je Teil des Stück-Ladens: `trash`, `path`, `free`, `wanted`,
   `collect`, `warm`, `commit`); sonst `suggested_mode`, `verdict`, `worst_scene`, `headroom`, `target_ms`, `refresh_hz` (−1 =
   unbekannt), `vsync`, `seconds`, `game_version`, `os`, `cpu`, `cpu_threads`, `vendor`, `driver`, `renderer_stub`
   (aus der Bauzeit, im ausgelieferten Spiel immer `false`), `fallback`,
