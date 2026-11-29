@@ -120,6 +120,7 @@ func setup(p: RoadPath3D, t: Track, terrain_cfg: Dictionary, scenery: Dictionary
 	_kappa_cache.clear()
 	_amp_cache.clear()
 	_rows.clear()
+	_env.clear()
 	_cx.resize(_n * 2)
 	_ch.resize(_n * 2)
 

@@ -44,8 +44,8 @@ func update(view: Dictionary, _dt: float) -> void:
 		if _warm > 0 and material != null:
 			# D10: drawn at strength 0 (adds nothing) so the program is compiled behind the loading cover
 			_warm -= 1
-			if not rect.visible:
-				material.set_shader_parameter("chase", 0.0)
+			if not rect.visible or _chase != 0.0:
+				material.set_shader_parameter("chase", 0.0)   # also after a chase that ended while warming
 				rect.visible = true
 			_chase = 0.0
 			return
