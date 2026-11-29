@@ -1322,6 +1322,15 @@ Nachbearbeitung zwölf Aktualisierungen lang mit Stärke 0. Für die Verfolgung 
 das Blaulicht vor jedem Bild erzwungen (keine Fahrt des Autopiloten bringt eine Verfolgung); ohne das Aufwärmen der
 Ebene meldet sie 3 Varianten bei 4,2 s, mit ihm 0.
 
+**Programme statt Cache-Dateien**: Mit `MESA_SHADER_CAPTURE_PATH=<leerer Ordner>` zählt `warmup_cold.gd` die
+Programme, die das Spiel während der Fahrt linkt (Mesa schreibt jedes beim Linken) – nur sie muss das Aufwärmen
+abdecken. Eine Cache-Datei ohne neues Programm ist eine Variante, die der Treiber für sich baut (llvmpipe: ein
+bekanntes Programm unter einem neuen Zeichenzustand, etwa einem anderen Texturformat); sie wird genannt, zählt aber
+nicht. So bei Nacht (Kiel – Hamburg km 2, 22 Uhr): zweimal je eine Cache-Datei nach 31–32 s, 0 Programme gelinkt
+(232 vor dem Start), kein langes Bild (476 ms bei Median 385 ms). Ergebnis der neun Läufe mit „Steam Deck“ und
+kaltem Cache (Tag, Nacht, Regen, Schnee, Tunnel, Stadt, Brücke, Grenze, Verfolgung): 0 Programme während der Fahrt,
+547–605 Varianten vor dem Start.
+
 ### 10.9 Moduswechsel
 
 `RaceRenderers.leave_modern()`: wird nach einem Modern-Renderer ein Arcade-Renderer erzeugt (Moduswechsel oder

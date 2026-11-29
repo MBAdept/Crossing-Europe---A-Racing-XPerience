@@ -13,7 +13,10 @@ extends SceneTree
 ## (MESA_SHADER_CACHE_DIR) holds one file per compiled variant, a file that appears more than a second after the
 ## loading overlay (the cache writer is asynchronous) is a compile in the middle of the drive. Prints
 ## "RENDER-CHECK warmup_kalt OK|FEHLER …" with both, the preparation and warm-up times and the longest frames; exit
-## code 0 when it passes. With --no-prewarm the same run without the warm-up (shows what the warm-up buys). With
+## code 0 when it passes. With MESA_SHADER_CAPTURE_PATH=<empty folder> it also watches the programs the game links
+## (Mesa writes each at its link): then only a program linked during the drive counts – a cache file without one is a
+## variant the driver builds for itself (llvmpipe: a known program under a new draw state) and is only reported.
+## With --no-prewarm the same run without the warm-up (shows what the warm-up buys). With
 ## --chase the overlay of a police chase (layers/overlay.gd) is shown from 3 s on, forced right before every frame is
 ## drawn – a chase comes when the player is caught speeding, no autopilot run brings one.
 ## (The scene and the autoloads are accessed untyped: -s scripts compile before the autoloads exist.)
@@ -70,6 +73,16 @@ func _run() -> void:
 		for f: String in _cache_files(cache_dir):
 			known[f] = true
 	var first_seen := {}
+	# PERF: with MESA_SHADER_CAPTURE_PATH Mesa writes every program the game LINKS as a file, at the moment of the link –
+	# a program Godot compiled during the drive (what the warm-up has to cover). A cache file without a new program is
+	# a variant the driver builds for itself (llvmpipe: a known program under a new draw state, e.g. another texture
+	# format): reported, not counted
+	var capture_dir := OS.get_environment("MESA_SHADER_CAPTURE_PATH")
+	var known_prog := {}
+	if capture_dir != "":
+		for f: String in DirAccess.get_files_at(capture_dir):
+			known_prog[f] = true
+	var prog_seen := {}
 	var chase_cb := Callable()
 	if cli.has("chase"):
 		var layers: Variant = mr.get("_layers")
@@ -89,11 +102,19 @@ func _run() -> void:
 			for f: String in _cache_files(cache_dir):
 				if not known.has(f) and not first_seen.has(f):
 					first_seen[f] = float(Time.get_ticks_msec() - live_ms) / 1000.0
+		if capture_dir != "":
+			for f: String in DirAccess.get_files_at(capture_dir):
+				if not known_prog.has(f) and not prog_seen.has(f):
+					prog_seen[f] = float(Time.get_ticks_msec() - live_ms) / 1000.0
 	if cache_dir != "":
 		await create_timer(1.5).timeout
 		for f: String in _cache_files(cache_dir):
 			if not known.has(f) and not first_seen.has(f):
 				first_seen[f] = seconds + 1.0
+	if capture_dir != "":
+		for f: String in DirAccess.get_files_at(capture_dir):
+			if not known_prog.has(f) and not prog_seen.has(f):
+				prog_seen[f] = seconds + 1.0
 	if chase_cb.is_valid():
 		RenderingServer.frame_pre_draw.disconnect(chase_cb)
 	var compiled: Array[String] = []
@@ -101,6 +122,13 @@ func _run() -> void:
 		if float(first_seen[f]) > 1.0:
 			compiled.append("%.1f s" % float(first_seen[f]))
 	compiled.sort()
+	var programs: Array[String] = []
+	for f: String in prog_seen:
+		programs.append("%.1f s" % float(prog_seen[f]))
+	programs.sort()
+	var driver_only := compiled.size() if programs.is_empty() else 0
+	if capture_dir != "" and programs.is_empty():
+		compiled.clear()      # no program linked: what the cache got are the driver's own variants (reported below)
 	var st: Dictionary = mr.perf_stats()
 	var probe: Object = mr.get("_probe")
 	var frames: PackedFloat32Array = probe.call("start_frames_ms")
@@ -122,6 +150,10 @@ func _run() -> void:
 	if cache_dir != "":
 		cache_note = "%d Shader-Varianten im Cache vor dem Start, während der Fahrt %d neu übersetzt%s" % [known.size(), compiled.size(),
 			"" if compiled.is_empty() else " (bei " + ", ".join(compiled.slice(0, 12)) + ")"]
+		if capture_dir != "":
+			cache_note += "; %d Programme gelinkt (%d vor dem Start)%s%s" % [programs.size(), known_prog.size(),
+				"" if programs.is_empty() else " bei " + ", ".join(programs.slice(0, 12)),
+				"" if driver_only == 0 else ", dazu %d Varianten des Treibers ohne neues Programm" % driver_only]
 	print("RENDER-CHECK warmup_kalt %s  %s km %s %s Uhr, %s%s: %s; %d Bilder in den ersten %.0f s nach dem Ladebild, Median %.1f ms, längstes %.0f ms (Grenze %.0f ms), die fünf längsten %s ms; Vorbereitung %.0f ms (Selbsttest %.0f ms, Aufwärmen %.0f ms, %d Aufwärm-Knoten); render() im Mittel %.3f ms, Einhängen eines Stücks höchstens %.2f ms, Bauen im Mittel %.2f ms, %d Zeichenaufrufe (%d im Schatten), %d Dreiecke%s" % [
 		"OK    " if ok else "FEHLER", str(setup["stage_id"]), str(setup["start_km"]), str(hour), str(cli.get("gfx-preset", "")),
 		(" ohne Aufwärmen" if cli.has("no-prewarm") else "") + (" mit Verfolgung" if cli.has("chase") else ""), cache_note, frames.size(), seconds, median, worst, FACTOR * median, ", ".join(top),
