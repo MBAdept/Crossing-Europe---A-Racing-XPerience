@@ -1309,6 +1309,19 @@ nicht zeigt, fehlte – N1 (Hamburg – Hannover km 71, 22 Uhr) übersetzte das 
 Schild während der Fahrt (`warmup_kalt`: 3 Varianten nach 6–8 s, ermittelt über Godots Shader-Cache: das Programm
 von `sign.gdshader`). Danach 0 (443 statt 386 Varianten vor dem Start).
 
+**Rückstrahler und Verfolgung** (PERF, Welle 8): Die Prüfung mit kaltem Cache in acht Lagen mit „Steam Deck“ (Tag,
+Nacht, Regen, Schnee, Tunnel, Stadt, Brücke, Grenze; `warmup_cold.gd`) fand zwei Programme, die kein Haken aufwärmte:
+die Lichtpunkte der Rückstrahler an Leitplanken und Leitpfosten (`reflector.gdshader`, Ebene „lights“) – bei Tag
+erst im Abblendlicht eines Tunnels, im Elbtunnel (Hamburg – Hannover ab Hamburg, km 6,8) 7 Varianten mitten in der
+Fahrt – und das Blaulicht einer Verfolgung (`overlay.gdshader`, Ebene „overlay“, 3 Varianten bei der ersten
+Verfolgung). Gefunden mit `MESA_SHADER_CAPTURE_PATH`: Mesa legt jedes gelinkte Programm mit seinen Defines und dem
+Material-Code als Datei ab, die Dateien aus der Zeit der Fahrt nennen das Material (hier die Uniforms `min_px`,
+`core`, `viewport_h` und `MODE_UNSHADED`, `OVERRIDE_POSITION`). Seitdem gibt `lights.gd warmup_nodes()` einen
+Lichtpunkt im Format und Material der echten (Stärke 0), und `overlay.gd` zeichnet seine Fläche wie die
+Nachbearbeitung zwölf Aktualisierungen lang mit Stärke 0. Für die Verfolgung hat die Prüfung `--chase`: ab 3 s wird
+das Blaulicht vor jedem Bild erzwungen (keine Fahrt des Autopiloten bringt eine Verfolgung); ohne das Aufwärmen der
+Ebene meldet sie 3 Varianten bei 4,2 s, mit ihm 0.
+
 ### 10.9 Moduswechsel
 
 `RaceRenderers.leave_modern()`: wird nach einem Modern-Renderer ein Arcade-Renderer erzeugt (Moduswechsel oder
@@ -1327,7 +1340,7 @@ Klasse des Modern-Renderers benennen.
 | `tests/race3d/check_modern_stage.gd` (headless) | `inhalt`, `nacht`, `tunnel`, `waechter`, `wechsel`, `kern_zeit`, `ergebnis` (Kiel – Hamburg mit dem Autopiloten: `ERGEBNIS` in Arcade und Modern gleich) |
 | `tests/race3d/render/check_road_parity.gd` | `gerade` (S1: Linienmitte ≤ 1 px neben Arcade), `kurve_400` (≤ 8 px bis 150 m), `kurve_136` (≤ 27 px bis 100 m, beide mit `look_gain` 0, A-3), `fenster` (1280 × 800 und 1680 × 720 gefüllt) |
 | `tests/race3d/render/check_light_base.gd` | `tageslicht` (S1: Asphalt, Gras, Himmel ≤ 10 % neben Arcade), `schatten` („Aus“ gegen „Mittel“ ± 2 %) |
-| `tests/race3d/render/warmup_cold.gd` | Aufwärm-Prüfung mit kaltem Shader-Cache (einmal je Meilenstein, nicht im Lauf der Render-Prüfungen – Aufruf im Kopf der Datei) |
+| `tests/race3d/render/warmup_cold.gd` | Aufwärm-Prüfung mit kaltem Shader-Cache (einmal je Meilenstein, nicht im Lauf der Render-Prüfungen – Aufruf im Kopf der Datei; `--chase` zeigt ab 3 s das Blaulicht einer Verfolgung) |
 
 `check_road_parity` misst jede Linie quer zu ihrer Richtung im Bild (bilinear entlang der Normalen der projizierten
 Tangente) und vergleicht mit Arcades eigenem Reihenmodell (`RoadRenderer._project`, eingefroren und unverändert

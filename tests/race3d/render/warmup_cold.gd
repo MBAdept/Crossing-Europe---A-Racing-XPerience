@@ -5,7 +5,7 @@ extends SceneTree
 ##   MESA_SHADER_CACHE_DIR=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1280x720x24" \
 ##       godot --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tests/race3d/render/warmup_cold.gd \
 ##       -- --graphics=modern [--stage=kiel_hamburg] [--from=kiel] [--km=2] [--hour=12] [--weather=normal]
-##          [--gfx-preset=medium] [--no-prewarm] [--seconds=30]
+##          [--gfx-preset=medium] [--no-prewarm] [--seconds=30] [--chase]
 ## The stage runs in real time as a player drives it (threaded chunk builds, autopilot, traffic): from the moment the
 ## loading overlay goes, the renderer's frame probe records every frame of the first 30 s (perf_stats
 ## start_frame_ms_*). Verdict (contract §4.9.4): no frame longer than 3 × the median – and, as the measure that does
@@ -13,7 +13,9 @@ extends SceneTree
 ## (MESA_SHADER_CACHE_DIR) holds one file per compiled variant, a file that appears more than a second after the
 ## loading overlay (the cache writer is asynchronous) is a compile in the middle of the drive. Prints
 ## "RENDER-CHECK warmup_kalt OK|FEHLER …" with both, the preparation and warm-up times and the longest frames; exit
-## code 0 when it passes. With --no-prewarm the same run without the warm-up (shows what the warm-up buys).
+## code 0 when it passes. With --no-prewarm the same run without the warm-up (shows what the warm-up buys). With
+## --chase the overlay of a police chase (layers/overlay.gd) is shown from 3 s on, forced right before every frame is
+## drawn – a chase comes when the player is caught speeding, no autopilot run brings one.
 ## (The scene and the autoloads are accessed untyped: -s scripts compile before the autoloads exist.)
 
 const RACE := "res://scenes/race/race.tscn"
@@ -68,6 +70,19 @@ func _run() -> void:
 		for f: String in _cache_files(cache_dir):
 			known[f] = true
 	var first_seen := {}
+	var chase_cb := Callable()
+	if cli.has("chase"):
+		var layers: Variant = mr.get("_layers")
+		var ov: Variant = (layers as Dictionary).get("overlay") if layers is Dictionary else null
+		if ov is CanvasLayer:
+			chase_cb = func() -> void:
+				if Time.get_ticks_msec() - live_ms > 3000:
+					(ov as Object).call("update", {"chase01": 0.7, "time": float(Time.get_ticks_msec() - live_ms) / 1000.0}, 0.0)
+			RenderingServer.frame_pre_draw.connect(chase_cb)
+		else:
+			print("RENDER-CHECK warmup_kalt FEHLER  --chase: keine Ebene \"overlay\"")
+			quit(1)
+			return
 	while Time.get_ticks_msec() - live_ms < int((seconds + 1.0) * 1000.0):
 		await process_frame
 		if cache_dir != "":
@@ -79,6 +94,8 @@ func _run() -> void:
 		for f: String in _cache_files(cache_dir):
 			if not known.has(f) and not first_seen.has(f):
 				first_seen[f] = seconds + 1.0
+	if chase_cb.is_valid():
+		RenderingServer.frame_pre_draw.disconnect(chase_cb)
 	var compiled: Array[String] = []
 	for f: String in first_seen:
 		if float(first_seen[f]) > 1.0:
@@ -107,7 +124,7 @@ func _run() -> void:
 			"" if compiled.is_empty() else " (bei " + ", ".join(compiled.slice(0, 12)) + ")"]
 	print("RENDER-CHECK warmup_kalt %s  %s km %s %s Uhr, %s%s: %s; %d Bilder in den ersten %.0f s nach dem Ladebild, Median %.1f ms, längstes %.0f ms (Grenze %.0f ms), die fünf längsten %s ms; Vorbereitung %.0f ms (Selbsttest %.0f ms, Aufwärmen %.0f ms, %d Aufwärm-Knoten); render() im Mittel %.3f ms, Einhängen eines Stücks höchstens %.2f ms, Bauen im Mittel %.2f ms, %d Zeichenaufrufe (%d im Schatten), %d Dreiecke%s" % [
 		"OK    " if ok else "FEHLER", str(setup["stage_id"]), str(setup["start_km"]), str(hour), str(cli.get("gfx-preset", "")),
-		" ohne Aufwärmen" if cli.has("no-prewarm") else "", cache_note, frames.size(), seconds, median, worst, FACTOR * median, ", ".join(top),
+		(" ohne Aufwärmen" if cli.has("no-prewarm") else "") + (" mit Verfolgung" if cli.has("chase") else ""), cache_note, frames.size(), seconds, median, worst, FACTOR * median, ", ".join(top),
 		float(st.get("prepare_ms", 0.0)), float(st.get("selftest_ms", 0.0)), float(st.get("prewarm_ms", 0.0)), int(st.get("warmup_nodes", 0)),
 		float(st.get("render_ms_avg", 0.0)), float(st.get("chunk_commit_ms_max", 0.0)), float(st.get("chunk_build_ms_avg", 0.0)),
 		int(st.get("draw_calls", 0)), int(st.get("draw_calls_shadow", 0)), int(st.get("primitives", 0)),

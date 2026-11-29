@@ -9,6 +9,7 @@ extends CanvasLayer
 
 const OVERLAY_LAYER := 2
 const CHASE_MIN := 0.02            ## below this strength nothing is drawn (Arcade)
+const WARM_FRAMES := 12            ## frames drawn at strength 0 behind the loading cover (shader warm-up, D10)
 const SWAPS_PER_S := 2.5
 
 var rect: ColorRect
@@ -17,6 +18,7 @@ var material: ShaderMaterial
 var _chase := 0.0
 var _swap := false
 var _size := Vector2.ZERO
+var _warm := 0
 
 
 func _init() -> void:
@@ -39,6 +41,15 @@ func setup(_renderer: Node) -> void:
 func update(view: Dictionary, _dt: float) -> void:
 	var chase := clampf(float(view.get("chase01", 0.0)), 0.0, 1.0)
 	if chase <= CHASE_MIN:
+		if _warm > 0 and material != null:
+			# D10: drawn at strength 0 (adds nothing) so the program is compiled behind the loading cover
+			_warm -= 1
+			if not rect.visible:
+				material.set_shader_parameter("chase", 0.0)
+				rect.visible = true
+			_chase = 0.0
+			return
+		_warm = 0
 		if rect.visible:
 			rect.visible = false
 			_chase = 0.0
@@ -55,6 +66,13 @@ func update(view: Dictionary, _dt: float) -> void:
 	if rect.size != _size:
 		_size = rect.size
 		material.set_shader_parameter("rect_size", _size)
+
+
+## PERF (D10): the chase's program is compiled behind the loading cover, not at the first police chase – the rect
+## is drawn at strength 0 through the next updates (like the post layer).
+func warmup_nodes() -> Array:
+	_warm = WARM_FRAMES
+	return []
 
 
 func snapshot() -> Dictionary:

@@ -685,6 +685,27 @@ static func display_to_light(level: float, colour: Color, ambient: Color) -> Col
 	return out
 
 
+## PERF (D10): a fresh node with one glint of the glints' own format and material, shown behind the loading cover
+## (strength 0: it adds nothing). By day the first glints come in the beam of a tunnel – the cold-cache check
+## (tests/race3d/render/warmup_cold.gd) found their programs compiled while driving into the Elbtunnel.
+func warmup_nodes() -> Array:
+	if _glints == null or _glints.material_override == null:
+		return []
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _glint_mm.mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * GLINT_RADIUS_M), Vector3(0.0, 1.0, 0.0)))
+	mm.set_instance_color(0, Color(1.0, 0.55, 0.2, 0.0))
+	var n := MultiMeshInstance3D.new()
+	n.name = "GlintWarm"
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.material_override = _glints.material_override
+	return [n]
+
+
 func perf() -> Dictionary:
 	return {"lights_omni": _omni_active, "lights_spot": _spot_active}
 
