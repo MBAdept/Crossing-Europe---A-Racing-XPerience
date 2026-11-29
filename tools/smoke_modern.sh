@@ -53,9 +53,12 @@ if [ "$PLATFORM" = windows ]; then
 	printf 'pcm.!default { type null }\nctl.!default { type null }\n' > "$OUT/alsa_null.conf"
 	export ALSA_CONFIG_PATH="$OUT/alsa_null.conf"
 	WINESERVER=$(command -v wineserver || echo /usr/lib/wine/wineserver)
+	# the 64-bit loader: wine64 where the distribution puts it on the PATH, else Ubuntu's /usr/lib/wine/wine64 (24.04
+	# only links "wine", a wrapper that hints at wine32 and fails without it), else wine
+	WINE=$(command -v wine64 || { [ -x /usr/lib/wine/wine64 ] && echo /usr/lib/wine/wine64; } || command -v wine || echo wine64)
 	if [ ! -d "$WINEPREFIX" ]; then
 		t0=$SECONDS
-		timeout 600 xvfb-run -a wine64 wineboot -i >"$OUT/wineboot.log" 2>&1
+		timeout 600 xvfb-run -a "$WINE" wineboot -i >"$OUT/wineboot.log" 2>&1
 		"$WINESERVER" -w
 		note "wineboot: $((SECONDS - t0)) s"
 	fi
@@ -74,7 +77,7 @@ run() {
 	shift
 	if [ "$PLATFORM" = windows ]; then
 		# shellcheck disable=SC2086
-		timeout "$TIMEOUT" xvfb-run -a -s "-screen 0 ${RES}x24" wine64 "$EXE" --rendering-driver opengl3 --resolution "$RES" \
+		timeout "$TIMEOUT" xvfb-run -a -s "-screen 0 ${RES}x24" "$WINE" "$EXE" --rendering-driver opengl3 --resolution "$RES" \
 			-- "$@" ${SMOKE_ARGS:-} >"$log" 2>&1
 		local code=$?
 		"$WINESERVER" -w
