@@ -98,6 +98,12 @@ var _crest_sight := 180.0              ## road.crest_warning_sight_m
 var _crest_check := 250.0              ## road.crest_warning_check_m
 var _crest_warn := 150.0               ## road.crest_warning_m
 var _crest_h := 0.75                   ## road.crest_target_height_m
+## PERF (wave 8): the heights and positions of the segments one crest decision looks at, read once from _segs
+## (NAN where a segment is missing) – _decide_crest runs thousands of sight tests over the same few hundred metres
+## (up to 10 ms per crest top, one frame of the drive, before)
+var _sight_y := PackedFloat64Array()
+var _sight_z := PackedFloat64Array()
+var _sight_k0 := 0
 var _crest_pending: Array[float] = []
 var _crest_last_sign := -INF
 var _prev_dy := 0.0
@@ -389,10 +395,11 @@ func _decide_crest(z_top: float) -> void:
 	if _calm(z_top, 40.0, 60.0) < 0.6 or z_top > length_z:
 		return
 	var zc := maxf(seg_len, z_top - _crest_check)
+	_fill_sight(zc - _cam_d, z_top + _crest_sight)
 	while zc <= z_top:
 		var p := zc + 15.0
 		while p <= zc + _crest_sight:
-			if not _sees(zc, p, _crest_h):
+			if not _sees_filled(zc, p, _crest_h):
 				var zw := zc - _crest_warn
 				if zw > 0.0 and zw - _crest_last_sign > _crest_sight:
 					_crest_last_sign = zw
@@ -418,6 +425,47 @@ func _sees(z_car: float, z_p: float, target_h: float = 0.0) -> bool:
 		var sk: TrackSegment = _segs.get(k)
 		if sk != null and sk.y > yc + (yp - yc) * (sk.z - zc) / maxf(z_p - zc, 0.01) + 0.05:
 			return false
+		k += 1
+	return true
+
+
+## Reads the segments of the road positions [z0, z1] into _sight_y / _sight_z for _sees_filled().
+func _fill_sight(z0: float, z1: float) -> void:
+	var a := segment_index_at(maxf(0.0, z0))
+	var b := segment_index_at(z1)
+	_sight_k0 = a
+	var n := maxi(0, b - a + 1)
+	_sight_y.resize(n)
+	_sight_z.resize(n)
+	for j in n:
+		var sk: TrackSegment = _segs.get(a + j)
+		_sight_y[j] = sk.y if sk != null else NAN
+		_sight_z[j] = sk.z if sk != null else NAN
+
+
+## _sees() on the segments _fill_sight() read: the same test with the same arithmetic in the same order (a segment
+## outside that range is read from _segs as _sees() does), so it answers exactly like _sees().
+func _sees_filled(z_car: float, z_p: float, target_h: float = 0.0) -> bool:
+	if z_car <= 0.0:
+		return true
+	var zc := maxf(0.0, z_car - _cam_d)
+	var yc := _seg_y(z_car) + _cam_h
+	var yp := _seg_y(z_p) + target_h
+	var dy := yp - yc
+	var den := maxf(z_p - zc, 0.01)
+	var k := segment_index_at(zc) + 1
+	var last := segment_index_at(z_p)
+	var n := _sight_y.size()
+	while k < last:
+		var j := k - _sight_k0
+		if j >= 0 and j < n:
+			# NAN (no segment) compares false, as `sk != null and …` does
+			if _sight_y[j] > yc + dy * (_sight_z[j] - zc) / den + 0.05:
+				return false
+		else:
+			var sk: TrackSegment = _segs.get(k)
+			if sk != null and sk.y > yc + dy * (sk.z - zc) / den + 0.05:
+				return false
 		k += 1
 	return true
 
