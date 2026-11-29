@@ -14,8 +14,10 @@ extends SceneTree
 ## loading overlay (the cache writer is asynchronous) is a compile in the middle of the drive. Prints
 ## "RENDER-CHECK warmup_kalt OK|FEHLER …" with both, the preparation and warm-up times and the longest frames; exit
 ## code 0 when it passes. With MESA_SHADER_CAPTURE_PATH=<empty folder> it also watches the programs the game links
-## (Mesa writes each at its link): then only a program linked during the drive counts – a cache file without one is a
-## variant the driver builds for itself (llvmpipe: a known program under a new draw state) and is only reported.
+## (Mesa writes each at its link): then every program linked after the loading overlay went counts (also in its
+## first second – the capture is written at the link, not later) and a cache file without one is a variant the driver
+## builds for itself (llvmpipe: a known program under a new draw state), only reported. A capture that stays empty
+## (no folder, a driver without capture) is ignored: then the cache files decide.
 ## With --no-prewarm the same run without the warm-up (shows what the warm-up buys). With
 ## --chase the overlay of a police chase (layers/overlay.gd) is shown from 3 s on, forced right before every frame is
 ## drawn – a chase comes when the player is caught speeding, no autopilot run brings one.
@@ -126,9 +128,12 @@ func _run() -> void:
 	for f: String in prog_seen:
 		programs.append("%.1f s" % float(prog_seen[f]))
 	programs.sort()
-	var driver_only := compiled.size() if programs.is_empty() else 0
-	if capture_dir != "" and programs.is_empty():
-		compiled.clear()      # no program linked: what the cache got are the driver's own variants (reported below)
+	# the capture works when it holds the warm-up's programs (some hundred); an empty one (folder missing, a driver that
+	# does not capture) says nothing – then the cache files decide, as without the variable
+	var capture_ok := capture_dir != "" and not known_prog.is_empty()
+	var cache_new := compiled.size()
+	if capture_ok:
+		compiled = programs   # every program linked after the cover went counts (Mesa writes it at the link)
 	var st: Dictionary = mr.perf_stats()
 	var probe: Object = mr.get("_probe")
 	var frames: PackedFloat32Array = probe.call("start_frames_ms")
@@ -147,13 +152,15 @@ func _run() -> void:
 		top.append("%.0f" % sorted[sorted.size() - 1 - i])
 	var ok := not frames.is_empty() and over.is_empty() and compiled.is_empty()
 	var cache_note := "Shader-Cache nicht beobachtet (MESA_SHADER_CACHE_DIR fehlt)"
-	if cache_dir != "":
+	if capture_ok:
+		cache_note = "%d Programme vor dem Start, während der Fahrt %d gelinkt%s; %d neue Cache-Dateien%s" % [known_prog.size(),
+			programs.size(), "" if programs.is_empty() else " (bei " + ", ".join(programs.slice(0, 12)) + ")", cache_new,
+			" (ohne neues Programm: Varianten des Treibers)" if programs.is_empty() and cache_new > 0 else ""]
+	elif cache_dir != "":
 		cache_note = "%d Shader-Varianten im Cache vor dem Start, während der Fahrt %d neu übersetzt%s" % [known.size(), compiled.size(),
 			"" if compiled.is_empty() else " (bei " + ", ".join(compiled.slice(0, 12)) + ")"]
 		if capture_dir != "":
-			cache_note += "; %d Programme gelinkt (%d vor dem Start)%s%s" % [programs.size(), known_prog.size(),
-				"" if programs.is_empty() else " bei " + ", ".join(programs.slice(0, 12)),
-				"" if driver_only == 0 else ", dazu %d Varianten des Treibers ohne neues Programm" % driver_only]
+			cache_note += "; der Mitschnitt (MESA_SHADER_CAPTURE_PATH) blieb leer – es zählen die Cache-Dateien"
 	print("RENDER-CHECK warmup_kalt %s  %s km %s %s Uhr, %s%s: %s; %d Bilder in den ersten %.0f s nach dem Ladebild, Median %.1f ms, längstes %.0f ms (Grenze %.0f ms), die fünf längsten %s ms; Vorbereitung %.0f ms (Selbsttest %.0f ms, Aufwärmen %.0f ms, %d Aufwärm-Knoten); render() im Mittel %.3f ms, Einhängen eines Stücks höchstens %.2f ms, Bauen im Mittel %.2f ms, %d Zeichenaufrufe (%d im Schatten), %d Dreiecke%s" % [
 		"OK    " if ok else "FEHLER", str(setup["stage_id"]), str(setup["start_km"]), str(hour), str(cli.get("gfx-preset", "")),
 		(" ohne Aufwärmen" if cli.has("no-prewarm") else "") + (" mit Verfolgung" if cli.has("chase") else ""), cache_note, frames.size(), seconds, median, worst, FACTOR * median, ", ".join(top),
