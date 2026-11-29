@@ -1798,3 +1798,204 @@ gemessen < 0,3 ms je Bild).
 - **Budget**: 22,23 von 23 MB – für weitere Klänge bleiben 0,77 MB (AU-E, Nacharbeit).
 - **Donner und Länder-Martinshörner**: nicht in v0.8.0 (keine Blitze; Vertrag §1).
 - **AU-E**: `check_audio_modern.gd` und die Rennaufnahmen je Profil – Abschnitt 17. Nachhören bleibt beim Nutzer.
+
+## 17. Gesamtabstimmung im Spiel (Paket AU-E)
+
+Vertrag Welle 7 (AU-E), D29, A-36. Alle Zahlen gemessen – im **echten Rennbaum** (`scenes/race/race.tscn` mit
+Rennsitzung, Verkehr, Polizei, Feed), aufgenommen mit **Movie Maker**, bei Standardreglern (Gesamt 0,8, Effekte 1,0,
+Musik 0,7). **Gehört hat es hier niemand.**
+
+### 17.1 Die Prüfung `tests/race/check_audio_modern.gd`
+
+- **Movie Maker statt Echtzeit**: Movie Maker mischt den Ton im Hauptthread, genau `mix_rate / fps` Frames je Bild
+  (48 kHz, 800 Frames bei 60 Bildern/s). Zwei Läufe ergeben dieselben Abtastwerte (gemessen: größte Abweichung 0) –
+  die Prüfung ist exakt, nicht statistisch, und hängt nicht von der Last der Maschine ab (anders als
+  `capture_mix.gd`).
+- **Nicht ohne Bildschirm**: Godot 4.7.2 bricht Movie Maker mit dem headless-Anzeigeserver ab (`.wav` hat keinen
+  Writer, `.avi` stürzt ab). Die Prüfung läuft unter Xvfb mit OpenGL – als Gruppe `audio` von
+  `tools/run_render_checks.sh` (Kopfzeile `## render-check-godot:` mit `--write-movie {tmp}/….avi`).
+- **Arcade-Bild, Modern-Klang** (`--graphics=arcade --sound=modern --audio-sync`): Der Klang liest den Renderer nicht
+  (Regel 4); das billige Bild treibt ihn. Mit dem Modern-Renderer kostet ein Bild unter llvmpipe 380 ms statt 68 ms;
+  die Fahrt startet dort nur später (die Vorbereitung hält die Simulation an), der Klang ist derselbe.
+- **Aufnahmepunkte**: `AudioEffectCapture` am Ende von `Master` – vor der Gesamtlautstärke, die die Auswertung
+  dazurechnet; sie ist eine reine Verstärkung hinter allen Begrenzern, das Signal davor ist also der Fall
+  „Gesamtlautstärke 1,0“ –, auf `MMusic` vor und hinter dem Fader (Ducking als Klang gemessen, nicht als Reglerwert),
+  am Ende von `MWorld` (Verkehr allein), `MEnv` und `MCar`, vor und hinter dem Begrenzer auf `MMaster`.
+- **Jedes Szenario mit frischem Profil**: Das Profil trägt Zufallszustände von Etappe zu Etappe (Motorvarianten und
+  langsame Modulation, Drift der Fahrbahnschleifen, Böen, Rufe). Ohne Neuaufbau hing ein Ergebnis von den Szenarien
+  davor ab (Abschnitt 17.3); jetzt gibt `--only` genau das, was der ganze Lauf gibt.
+- **Messwerkzeug** `tests/race/audio_meter.gd`: BS.1770 (K-Gewichtung als zwei Biquads aus den analogen Prototypen),
+  True Peak (4-fach, dasselbe Kaiser-Sinc wie `qc_lib.py`), Goertzel-Spektren auf logarithmischer Achse und ihr
+  Frequenzverhältnis, Schroeder-Abklingkurve, Hochpass 4. Ordnung. Gegen `qc_lib.py` an derselben Aufnahme: integriert,
+  Kurzzeit höchstens und Median auf 0,001 dB gleich. Unit-Test `test_audio_meter.gd` mit Bezugswerten aus `qc_lib`.
+- **Keine Blitzer**: Die Szenarien nehmen die Radare aus dem Plan der Etappe (danach zurück). Eine Testfahrt mit
+  150 km/h löste sonst eine Jagd aus, und das Martinshorn lag mittig in jeder Messung (gefunden an einem
+  480/640-Hz-Ton im Verkehrsbus, der nach der Vorbeifahrt blieb). Der schlimmste Fall startet seine Jagd selbst.
+
+```
+xvfb-run -a -s "-screen 0 640x360x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy \
+    --fixed-fps 60 --write-movie /tmp/x.avi -s res://tests/race/check_audio_modern.gd -- \
+    --graphics=arcade --sound=modern --audio-sync [--only=vollgas,…] [--cars=kompakt,…] [--out=/abs/ordner]
+tools/run_render_checks.sh audio
+```
+
+Das Video von Movie Maker hat immer 1280×720 (etwa 93 KB je Bild, `--resolution` ändert das nicht): Ein ganzer Lauf
+schreibt etwa 1,1 GB; `run_render_checks.sh` legt die Datei in seinen Zwischenordner (`{tmp}`) und löscht sie danach.
+
+### 17.2 Ergebnisse
+
+Ein Lauf aller Szenarien (11; 3:24 min Spielzeit, 12 min auf dieser Maschine):
+
+| Szenario | gemessen (Kompakt · Kombi · Limousine · Sportwagen · Gran Turismo) | Plan / Grenze |
+|---|---|---|
+| Vollgas durch die Gänge, 11 s ab dem Stand (Kiel – Hamburg km 5, Asphalt) | −15,8 · −17,0 · −16,8 · −16,0 · −16,6 LUFS (nach 11 s 191 · 143 · 169 · 210 · 190 km/h) | −16 ± 1,5 |
+| Höchsttempo, 7 s (eigener Start bei km 11,5, ab Sekunde 1 gemessen) | −15,0 · −14,4 · −14,7 · −14,6 · −14,4 LUFS (230 · 235 · 245 · 255 · 270 km/h) | −15 ± 1 (AU-R) |
+| Leerlauf vorher | −23,7 · −23,2 · −22,5 · −22,5 · −23,5 LUFS | ≈ −24 |
+| kleiner Lautsprecher (Hochpass 4. Ordnung, 180 Hz) | Vollgas −1,8 · −2,2 · −0,5 · −0,1 · −0,2 dB; Leerlauf −31,4 · −24,5 · −31,4 · −26,8 · −30,4 LUFS | höchstens −6 dB; Leerlauf ≥ −40 |
+| Ducking (Gran Turismo, Rennmusik) | unter Vollgas −4,5 dB; im Stand 0,0; 1,5 s nach dem Halt 0,0 dB; Musik −24,2 LUFS unter der Mischung −16,1 (8,1 dB) | ≥ 3 dB, zurück auf ≤ 1 dB, ≥ 5 dB darunter (Plan 8) |
+| Vorbeifahrt links / rechts (150 gegen 105 km/h), am Hörer (Kamera + 3 m) | Seite des Autos vorher 7,9 / 7,8 dB, nachher 8,7 / 8,9 dB lauter; Tonhöhe nachher/vorher 0,869 / 0,870 (−2,4 Halbtöne; das Modell rechnet 0,866 mit dem verdoppelten Doppler `audio.traffic_doppler` = 2) | ≥ 3 dB; 0,80–0,97 |
+| Tunnelhall (Rauschstoß −12 dBFS, Auto stumm) | Elbtunnel T20 1,60 s, im Band 250 Hz – 1 kHz 2,94 s; freie Strecke 0,07 s | 0,8–3,5 s; ≤ 0,5 s |
+| Tunnel-Lautheit (Gran Turismo, 120 km/h ins Gotthard-Portal) | +3,1 dB; Raum über dem Auto je Sekunde +1,4 … +3,8 dB (Spanne 2,4); Begrenzer höchstens 0,4 dB | +1 … +4 dB; Spanne ≤ 3 dB |
+| schlimmster Fall (Gotthard: Gran Turismo 230 km/h, zwei Lkw daneben, Polizei 12 m hinten mit Martinshorn, Rennmusik, Aufprall auf einen Lkw, Tunnelwand, zweiter Aufprall) | True Peak −1,76 dBTP bei Gesamtlautstärke 1,0, −3,70 dBTP bei 0,8; am Ende von `MMaster` −1,76 dBTP; kein Abtastwert auf Vollaussteuerung; −13,0 LUFS, momentan höchstens −11,7; Begrenzer höchstens 2,8 dB, 7 % der Zeit über 1 dB, nie über 3 dB | ≤ −0,5 dBTP am Ausgang, ≤ −1 dBTP am Ende von `MMaster` |
+
+**Vollgas und Höchsttempo getrennt**: Zuerst lief beides in einem Zug (16 s Vollgas, dann Höchsttempo). Der Gran
+Turismo erreichte so die Kurve bei km 9,4 mit über 250 km/h und kam von der Fahrbahn ab; die Messung lief dann auf
+Gras. Jetzt endet die Vollgasfahrt nach 11 s vor der Kurve, und das Höchsttempo ist ein eigener Start auf einer
+Geraden (Tempo auf das Höchsttempo des Autos gesetzt, die erste Sekunde – das Einschwingen – nicht gemessen). Die
+Prüfung zählt Bilder, in denen ein Rad neben dem Asphalt ist; es müssen 0 sein (gemessen: 0 bei allen Autos).
+
+**Ausgleich je Auto** (`audio.modern.car_trim_db`, ± 6 dB, Pegel der Gruppe `MCar`): Ohne ihn lag der Gran Turismo
+bei Höchsttempo auf −14,0 LUFS, der Grenze des Plans (die Prüfung schlug fehl), der Kombi auf −14,2 und die
+Limousine unter Vollgas auf −17,1 LUFS, nahe der unteren Grenze. Gran Turismo −0,5 dB, Kombi −0,3 dB, Limousine
++0,3 dB bringen alle mit Abstand in den Plan. Der Ausgleich wirkt mit den Lautstärken, sobald das Fahrzeug wechselt
+(`ModernMix.static_db`, Unit-Test `test_car_trim_follows_the_vehicle`).
+
+Höchsttempo auf Beton (Kiel – Hamburg ab km 25) lag 0,7–1,5 dB höher (−14,0 … −13,1 LUFS, vor dem Ausgleich je
+Auto gemessen) – so gewollt
+(AU-C1: Beton ist lauter). Die Prüfung misst auf Asphalt, dem Bezug des Plans.
+
+### 17.3 Tunnel
+
+Vorher (Werte von AU-C2) machte der Tunnel die ganze Mischung bei 120 km/h **5,3 dB** lauter; im schlimmsten Fall
+arbeitete der Begrenzer fast durchgehend. Zerlegt mit Konfigurations-Überschreibungen derselben Fahrt: frühe
+Reflexionen 2,5 dB, Hall 1,1 dB, Fahrbahn und Lüfter 1,0 dB (Tunnel ganz trocken: +1,0 dB).
+
+Beim Nachmessen zeigte sich ein zweiter Fehler: Dieselbe Fahrt in den Tunnel kam je nach den Szenarien davor auf
++2,2, +3,7 oder +7,3 dB. Das Auto (`MCar`) war jedes Mal gleich laut, im 6. Gang mit 2 792/min und gleicher Last, und
+die Effekte auf `MEnv` hatten Parameter für Parameter dieselben Werte. Der Gewinn von `MEnv` über das Auto schwankte
+aber schon innerhalb einer Fahrt von Sekunde zu Sekunde zwischen +1,0 und +7,3 dB, fast nur im Band 125–250 Hz.
+Ursache: Die Kammfilter des Halls (Freeverb) haben schmale Resonanzen. Die tiefen Motorordnungen wandern mit der
+langsamen Modulation des Motors über sie, mal liegt eine Ordnung auf einer Resonanz, mal nicht. Hörbar wäre das als
+Wummern, das im Tunnel kommt und geht; die Vorgeschichte bestimmt nur, wo die Modulation gerade steht.
+
+Abhilfe ist ein Hochpass vor dem Hall: Godot rechnet `hipass` als einpoligen Hochpass bei `hipass` × 6 kHz. Ein
+erster Versuch mit 0,25 (1,5 kHz) machte den Hall ruhig, nahm ihm aber fast den ganzen Motorkörper (bei 250 Hz
+−16 dB) – gefunden von der unabhängigen Prüfung; die breitbandige Hallzeit eines Rauschstoßes konnte das nicht zeigen.
+Die Prüfung misst seither auch die Hallzeit im Band 250 Hz – 1 kHz und die Abklingkurve aus der Energie beider Kanäle
+(eine Mittelsumme hatte den räumlichen Nachhall um bis zu 3 dB geschwächt und die Hallzeit zu kurz gemessen).
+
+Mit Raum 0,96 (alle anderen Werte wie jetzt) und dem Hochpass als einziger Größe:
+
+| Hochpass (Eckfrequenz) | T20 breit / 250 Hz–1 kHz | Raum über dem Auto je Sekunde (Spanne) |
+|---|---|---|
+| 0,03 (180 Hz) | 3,67 / 5,24 s | 6,1 dB |
+| 0,10 (600 Hz) | 3,01 / 5,01 s | 3,6 dB |
+| 0,15 (900 Hz) | 2,64 / 4,84 s | 2,6 dB |
+| 0,25 (1,5 kHz) | 2,11 / 4,55 s | 1,7 dB |
+
+Raum und Hochpass gemeinsam (die Mischung im Tunnel jeweils +3,1 … +3,2 dB):
+
+| Raum / Hochpass | T20 breit / 250 Hz–1 kHz | Spanne |
+|---|---|---|
+| 0,90 / 0,10 | 2,03 / 3,52 s | 3,1 dB |
+| 0,88 / 0,08 | 1,92 / 3,24 s | 3,5 dB |
+| 0,92 / 0,12 | 2,17 / 3,87 s | 2,9 dB |
+| 0,90 / 0,15 | 1,82 / 3,47 s | 2,3 dB |
+| 0,86 / 0,10 | 1,67 / 2,92 s | 2,9 dB |
+| **0,86 / 0,12** | **1,60 / 2,94 s** | **2,5 dB** |
+| 0,86 / 0,15 | 1,50 / 2,92 s | 2,1 dB |
+
+**Jetzt** (`EnvAcoustics.PRESETS.tunnel`): Taps −10 dB (vorher −7), Hall Raum 0,86, Anteil 0,22 (vorher 0,30),
+Hochpass 0,12 = 720 Hz (vorher 0,03). Die Mischung ist im Tunnel 3,1 dB lauter (vorher 5,3), der Raum über dem Auto
+schwankt höchstens 2,4 dB statt 6 dB, die Hallzeit bleibt 1,6 s breitbandig und 2,9 s im Mittenband – für eine lange
+Betonröhre im üblichen Bereich. Der Motorkörper behält seinen Hall (bei 250 Hz −9 dB gegenüber −16 dB mit 1,5 kHz).
+
+Die Prüfung sichert beides: `tunnel_lautheit` (Mischung +1 … +4 dB, Raum über dem Auto höchstens 3 dB Spanne) und
+`tunnelhall` (T20 breitbandig und im Mittenband 0,8–3,5 s, der Rauschstoß muss ankommen). Mit den alten Werten (als
+Konfigurations-Überschreibung, Hörprobe „vorher“) schlägt sie fehl: +4,9 dB, Spanne 6,2 dB (Hallzeit 2,23 s).
+
+### 17.4 Ein ganzes Rennen je Profil
+
+Kiel – Nürnberg (fünf Etappen) im Gran Turismo mit dem Autopiloten, je Klangprofil einmal ganz aufgenommen:
+`tools/audio/record_race.sh <arcade|modern>` – der echte Ablauf von `GameFlow` mit Etappen-, Ergebnis- und
+Routenbildschirmen (je 6 s), Countdown, Zieleinlauf und Rennergebnis, der Ton am Master nach der Gesamtlautstärke
+(frischer Nutzerordner = Standardregler), Movie Maker bildgenau bei 48 kHz. Ausgewertet mit BS.1770 (ffmpeg
+`ebur128`: Kurzzeit 3 s, True Peak 4-fach überabgetastet) je Bildschirmabschnitt; Stille = Momentanlautheit unter
+−60 LUFS länger als 0,5 s, Sprung = +12 dB in 0,2 s.
+
+| | Modern | Arcade (unverändert) |
+|---|---|---|
+| Ton | 39:16 (2 356 s) | 41:03 (2 463 s) |
+| ganzes Rennen, integriert | −17,0 LUFS | −15,8 LUFS |
+| Fahrt, je Etappe integriert | −17,3 … −16,3 LUFS | −16,5 … −15,3 LUFS |
+| Kurzzeit höchstens (Fahrt) | −12,2 LUFS (Etappe 4, Regen) | −10,6 LUFS |
+| Bildschirme zwischen den Etappen | −23,7 … −20,6 LUFS (Zwischenmusik) | −36,1 … −27,5 LUFS (keine Musik) |
+| True Peak höchstens | −2,6 dBTP | −2,5 dBTP |
+| Stille über 0,5 s | nur die ersten 6 s (vor dem ersten Bildschirm: Start der Aufnahme) | dieselbe |
+| Sprünge über 12 dB | 2 (Start der Aufnahme, Ergebnis nach Etappe 3) | 8 (je Etappenstart vom stillen Bildschirm in die Fahrt) |
+
+Die Zeiten und das Wetter unterscheiden sich (Modern: Etappe 5 Schnee bei Nacht in 6:10, Arcade trocken in 4:38):
+Das Rennen würfelt sein Wetter je Lauf; verglichen werden die Pegel. Beide Läufe ohne Kollision, ohne Abschleppen,
+neun Tankstopps.
+
+- **Fahrt**: Modern liegt etwa 1 dB unter Arcade und im Plan (Vollgas −16 ± 1,5 LUFS, §6); der höchste
+  Kurzzeitwert −12,2 LUFS (Regen, Gischt und nasse Reifen) bleibt 2 dB unter Arcades −10,6.
+- **Zwischen den Etappen** spielt Modern die Zwischenmusik bei rund −21 LUFS – 4 bis 5 dB unter der Fahrt, so dass
+  der Wechsel in die nächste Etappe keinen Sprung macht (Arcade: +12 bis +20 dB bei jedem Etappenstart).
+- **Ergebnisbildschirm** (Befund, Entscheidung beim Hören): Nach dem Zieleinlauf hält der Regler den Schluss des
+  Rennstücks, bis er verklungen ist (`HOLD`), dann blendet die Zwischenmusik in `fade_in_s` 0,4 s ein. Dazwischen
+  liegt der Ton auf drei von vier Ergebnisbildschirmen 0,15 / 0,55 / 0,2 s unter −50 dBFS (Etappe 1 / 3 / 4; eine
+  Teilaufnahme vorher: 1,2 s nach Etappe 3) – je nachdem, wie der Taktstrich des Schlusses zum Bildschirmwechsel
+  liegt. Eine Atempause nach dem Schlussakkord, kein Abriss; wird sie beim Hören als Loch empfunden, kann die
+  Zwischenmusik schon im Ausklang des Schlusses einsetzen (Hörprobe `09_zieleinlauf_ergebnis_MODERN.mp3`).
+- **Keine Übersteuerung**: In über 80 Minuten Ton liegt der True Peak nirgends über −2,5 dBTP (Grenze −0,5).
+
+Verlaufsbilder und die ganzen Aufnahmen (MP3) liegen dem Bericht bei (`<scratch>/v080/deliver/AUE/08_*`);
+Auswertung: `<scratch>/v080/m1/AUE/tools/race_timeline.py`.
+
+### 17.5 Attract-Modus
+
+`check_attract.gd` las mit dem Profil Modern den Arcade-Player, der dann schweigt, und bestand, ohne die Musik je zu
+hören: Die Titelmusik spielt mit Modern der `MusicDirector` auf `MMusic`. Jetzt verfolgt die Prüfung den
+`MusicDirector` (läuft durchgehend, keine Sprünge zurück außer an der Schleifennaht) und prüft im Demo zusätzlich:
+`MSfx` stumm, `MMusic` spielt.
+
+### 17.6 Fallen (gemessen, Godot 4.7.2)
+
+1. **Movie Maker ohne Bildschirm** bricht ab (oben).
+2. **Movie Maker mischt mit 48 kHz** (`editor/movie_writer/mix_rate`), nicht mit der Mischrate des Projekts; die
+   Prüfung rechnet mit `AudioServer.get_mix_rate()`.
+3. **Die Kilometer der Etappenpläne sind gestaucht**: 1 m in der Welt sind 10 m im Plan (die Kamera 9 m hinter dem
+   Auto liegt 0,09 Plan-km zurück). Der Elbtunnel (3,3 km) ist bei 230 km/h nach 5 s durchfahren; der schlimmste Fall
+   liegt deshalb im Gotthard-Straßentunnel (16,9 km).
+4. **Doppler im Spektrum**: 0,17-s-Fenster folgten dem Zündmuster der Schleife, nicht der Tonhöhe (einmal 1,09
+   statt 0,87); 0,5-s-Fenster lösen die tiefen Ordnungen um 60 Hz auf.
+5. **Freeverb und tonale Quellen**: Die Kammfilter von `AudioEffectReverb` haben schmale Resonanzen; ein Motorton,
+   der langsam über sie wandert, wird sekundenweise um mehrere dB mehr oder weniger verstärkt (17.3).
+6. **Ein laufendes Bash-Skript nicht ändern**: Bash liest es stückweise (so geschehen mit `run_render_checks.sh`
+   während der Tore von AU-C2 – der Lauf brach nach der letzten Datei mit einem Syntaxfehler ab).
+
+### 17.7 Offene Punkte
+
+- **Hören**: Alles hier ist gemessen, nicht gehört – vor allem der Tunnel (Hall, Lautheit), das Ducking der Musik
+  und das Verhältnis von Auto, Verkehr und Umgebung. Die Werte stehen in der Konfiguration (`audio.modern.env`,
+  `duck`, `ambience`, `traffic`, `car_trim_db`).
+- **Beton lauter als Asphalt**: Höchsttempo auf Beton bis −13,1 LUFS, 0,7–1,5 dB über dem Plan für Asphalt – so
+  gewollt (AU-C1). Ist es beim Hören zu viel: `audio.modern.road`.
+- **Echtzeit**: Die Prüfung mischt mit Movie Maker bildgenau; Puffer und Motor-Thread in Echtzeit deckt sie nicht ab
+  (dafür `capture_mix.gd` und der Leistungstest auf dem Deck). Windows (Wine) mit dem Motor-Thread prüft QA3.
+- **Rennstücke 4 und 5**: nicht gebaut. Der Vertrag will sie nur, wenn alles andere fertig ist, und im Musikbudget
+  fehlen für zwei Stücke in q5 etwa 0,9 MB (6,5 MB frei, 7,4 MB nötig).
+- **Pause nach dem Zieleinlauf**: 0,15–0,55 s (in einer Teilaufnahme 1,2 s) fast Stille zwischen dem Schluss des
+  Rennstücks und der Zwischenmusik (17.4) – so lassen oder die Zwischenmusik schon im Ausklang einsetzen lassen, je
+  nach Urteil beim Hören.
