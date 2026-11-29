@@ -413,10 +413,12 @@ bis 1 000 m. Jeder Wert liegt auf oder unter dem gemessenen „Hoch“ – die M
 ist und in der Stadt die meisten Zusatzdreiecke bringt (bei „Hoch“ 126 000 Schattendreiecke je Bild). Wer mehr will,
 wählt „Hoch“; ist eine Etappe im Countdown zu langsam, senkt der Wächter „Steam Deck“ auf „Mittel“.
 
-**Noch offen** (Paket PERF): Auf der Autobahn gibt es je 20 s ein Bild von 19–24 ms (bei 60 Hz ein verpasstes Bild).
-Es fällt mit dem Nachladen der Strecke zusammen – der Streamer braucht dort bis 6,7 ms (Testbuild 1: 9,4 ms), das
-Einhängen der Stücke selbst nur 1,5 ms. Nicht gemessen: angedockt an 1080p (doppelt so viele Pixel), Akkulaufzeit,
-Lüfter.
+**Ruckler beim Nachladen** (Paket PERF): Auf der Autobahn gab es je 20 s ein Bild von 19–24 ms (bei 60 Hz ein
+verpasstes Bild). Es fiel mit dem Nachladen der Strecke zusammen – der Streamer brauchte dort bis 6,7 ms (Testbuild 1:
+9,4 ms), das Einhängen der Stücke selbst nur 1,5 ms. Die Ursachen (die Entscheidung über Kuppenschilder und das
+Rechnen der Geländereihen beim Einsammeln eines Stücks) sind nach Testbuild 3 behoben, mit gleichem Ergebnis und
+etwa dreimal schneller ([renderer-modern.md](renderer-modern.md) Abschnitt 22). Nicht gemessen: angedockt an 1080p
+(doppelt so viele Pixel), Akkulaufzeit, Lüfter.
 
 ## Verbleibende Grenzen
 
@@ -431,11 +433,13 @@ Lüfter.
   mit ≡ pausieren.
 - **Fortschritt innerhalb einer Etappe** wird nicht gespeichert (gespeichert wird nach jeder Etappe). Der
   Standby des Decks behält das laufende Spiel; nach dem Aufwachen ist das Rennen pausiert (abgeleitet, siehe oben).
-- **CPU-Reserve**: In dichten Szenen und Städten reichen 60 fps auf dem Deck wahrscheinlich nicht immer (Schätzung,
-  Abschnitt *Prüfung v0.5.1*); dann hilft eine Bildrate von 40 oder 45.
-- **Nicht auf echter Hardware geprüft**: Leistung, Akkulaufzeit, Verhalten unter gamescope, die
-  Steam-Input-Belegung und die Vibration sind aus Messungen auf dem Entwicklungsrechner und den Eigenschaften des
-  Decks abgeleitet.
+- **CPU-Reserve**: Gemessen auf dem Deck (Leistungstest, Abschnitt *Leistungstest Modern auf dem Deck*) hält
+  „Modern“ 60 fps mit Reserve – auch in der Stadt bei Nacht im Regen; die Grenze ist der Hauptfaden, nicht die
+  Grafik. 90 fps gleichmäßig schafft keine Voreinstellung (dafür 90 Hz mit Bildrate 45). Die Schätzung von v0.5.1
+  (Abschnitt *Prüfung v0.5.1*) gilt nur noch für Arcade.
+- **Nicht auf echter Hardware geprüft**: Akkulaufzeit, Lüfter, angedockt an einem 1080p-Bildschirm, Verhalten unter
+  gamescope, die Steam-Input-Belegung und die Vibration sind aus Messungen auf dem Entwicklungsrechner und den
+  Eigenschaften des Decks abgeleitet. Die Leistung von „Modern“ hat der Nutzer auf dem Deck gemessen.
 
 ## Empfohlene Einstellungen
 
