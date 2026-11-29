@@ -31,7 +31,7 @@ zufällig 5–10 km vorher (§4 „Ereignisse“, [gameplay.md](gameplay.md)).
 | `scripts/race/session_rules.gd` | `SessionRules` | reine Regeln der Rennsitzung (Kollisionen in geskripteten Phasen, HUD-Tankstelle, Ausrollen in die Tankspur, Überholweg der Polizei, Kurvengrenze der Polizei) – testbar ohne Szene |
 | `scripts/race/tutorial_coach.gd` | `TutorialCoach` | Tutorial-Hinweise der Etappe Kiel – Hamburg (Warteschlange, Texte mit Konfigurationswerten) |
 | `scripts/race/autopilot.gd` | `Autopilot` | Testfahrer (Spur halten, überholen, bremsen, tanken, Radar beachten) |
-| `data/scenery.json` | – | 22 Landschaften + 32 Stadt-Landschaften (16 Baustile × Stadtrand/Zentrum): Grasfarben, Hintergrund, Klima, Requisiten-Regeln, Zäune, Wasserfarbe |
+| `data/scenery.json` | – | 21 Landschaften, die allgemeine Stadt `city` und 40 Stadt-Landschaften (19 Baustile × Stadtrand/Zentrum, dazu Stadtrand Ostdeutschland und Ruhrgebiet): Grasfarben, Hintergrund, Klima, Requisiten-Regeln, Zäune, Wasserfarbe |
 | `data/cities.json`, `scripts/data/city_data.gd` | `CityData` | individuelle Städte: Baustil, Wahrzeichen, Skyline, Brücken je Stadt (Daten-Modul; Vertrag und Umsetzung: [staedte.md](staedte.md)) |
 | `tests/race/run_stage.gd` | – | ganze Etappe headless mit Autopilot fahren, Ergebnis + Frame-Zeiten |
 | `tests/race/run_race.gd` | – | ganzes Rennen durch den echten Menüablauf (Autopilot) |
