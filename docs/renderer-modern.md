@@ -3186,4 +3186,90 @@ dem Gerät.
 - **Ansehen auf dem Deck**: Tropfen und Tempo-Unschärfe sind in Standbildern und Prüfungen beurteilt; wie sie sich in
   Bewegung anfühlen, zeigt erst das Spiel (abschaltbar: `graphics.modern.post`).
 - **Spiegelung der Fahrzeuge auf nasser Fahrbahn** (21.5): Kandidat nach v0.8.0.
-- **Kosten auf dem Gerät** (SSAO, Nachbearbeitung): PERF in Welle 8.
+- **Kosten auf dem Gerät** (SSAO, Nachbearbeitung): zeigen die Leistungstests vom Deck (Abschnitt 22).
+
+## 22. Leistung vor dem Release (PERF, Welle 8)
+
+Was PERF gemessen und geändert hat. „VM“ heißt die Bau-Maschine (llvmpipe, 4 geteilte Kerne, keine Grafikkarte):
+ihre Bilder je Sekunde sagen nichts über ein Gerät; Draw Calls, Dreiecke, Texturspeicher und die Skriptzeit eines
+GDScript-Teils im Verhältnis zu einem anderen schon.
+
+### 22.1 Ruckler beim Nachladen
+
+Der Leistungstest des Nutzers auf dem Steam Deck (Testbuild 2) zeigte auf der Autobahn je 20 s ein Bild von
+19–24 ms; der Streamer brauchte in diesem Bild bis 6,7 ms, das Einhängen der Stücke nur 1,5 ms. Die Diagnose im
+Leistungstest (`long_frames` mit Renderer- und Simulationsanteil genau dieses Bildes, `streamer_ms_max_by`; Vertrag
+A-39) führte auf der VM zu zwei Ursachen:
+
+- **Kuppenentscheidung der `Track`** (Teil „path“, 6,6–7,9 ms auf der VM): tausende Sichtproben je Kuppe über
+  Wörterbücher. Jetzt auf gepackten Feldern, dieselben Schilder, etwa dreimal so schnell – [renn-modul.md](renn-modul.md)
+  (Kuppen-Schilder).
+- **Einsammeln eines Stücks** (1,9–4,4 ms): die Geländereihen wurden erst beim Einsammeln gerechnet. Jetzt in Bildern
+  mit Luft vorgerechnet, Byte für Byte dasselbe Stück, höchstens 1,0–1,5 ms (Abschnitt 4.2, „Vorberechnete Reihen“).
+
+Testbuild 3 (`0.8.0-beta1`) enthält beides noch nicht; seine Leistungstest-Dateien vom Deck zeigen mit `long_frames`,
+was dort übrig ist.
+
+### 22.2 Aufwärmen
+
+Neun Läufe mit kaltem Cache und „Steam Deck“ (Abschnitt 10.8): zwei Lücken geschlossen (Rückstrahler im Tunnel,
+Blaulicht einer Verfolgung), danach kein Programm, das während der Fahrt gelinkt wird.
+
+### 22.3 Skriptzeit
+
+Mittel je Bild einer festen Fahrt (headless, `--fixed-fps 60 --gfx-sync`, „Steam Deck“, je 600 Bilder der drei
+Szenen des Leistungstests; Ausgaben aller Bilder per Prüfsumme verglichen: Lichtpunkte, Spiegelstreifen,
+Kontaktschatten, Gischtquellen, feste Lampen, Rückstrahler, Lage, Ausblendung und Lampen jedes Autos – vorher =
+nachher in allen drei Szenen):
+
+| Teil | Autobahn | Stadt Nacht Regen | Berg mit Tunnel |
+|---|---|---|---|
+| `flares` (feste Lampen) | 34 → 10 µs | 225–239 → 190–205 µs | 111 → 18 µs |
+| `vehicles` | 482 → 452 µs | 389–414 → 339–362 µs | 430 → 457 µs (Streuung) |
+
+- **Feste Lampen** (`layers/flares.gd`): Ein Eintrag (die Lampen eines Stückteils) wird als Ganzes übersprungen,
+  wenn keine seiner Lampen die Tests der Schleife bestehen kann – bei Tag außerhalb eines Tunnels jeder Eintrag ohne
+  Lampe mit der Rolle „on“ (für jede andere Rolle ist „an“ dann die Nacht, also 0), und eine Kugel um alle Lampen,
+  die ganz hinter der Kamera oder ganz jenseits der Ausblendung liegt (die Kamera ist starr: die Tiefe einer Lampe
+  weicht von der des Mittelpunkts höchstens um ihren Abstand ab; die Ausblendung fällt mit der Tiefe nie;
+  `CULL_MARGIN_M` = 1 m gegen Rundung). Bei Tag kostete jede Tunnel- und Straßenlampe des Fensters ihre Tests, nur um
+  aus zu sein.
+- **Lichtpunkte der Autos** (`layers/vehicles.gd`): je Set einmal als `FlarePoint` mit Code der Rolle, Lage,
+  Richtung, Glanzpunkt, Farbe, Radius und den Merkmalen der Rolle; das Gesetz des Scheins nach Code
+  (`VehiclePose3D.flare_params_code`, `model_glow_gain_code`; die Fassungen mit dem Namen rufen sie). Vorher
+  Wörterbuch-Zugriffe und bis zu neun Namensvergleiche je Lichtpunkt und Bild. Wirkt nachts und beim Bremsen.
+- Was bleibt: In der Stadt bei Nacht sind fast alle Lampen sichtbar (46 je Bild in 9 Einträgen, 40 gezeichnet) – das
+  ist Zeichenarbeit. Die Autos kosten je Stück rund 35 µs auf der VM (Lage über zwei Punkte des Pfads, Räder,
+  Ausblendung, Schatten, Lichtpunkte), zusammen 0,44–0,60 ms je Bild (VM headless, `hooks_ms_avg` des
+  Leistungstests).
+
+Gemessen auf dem Deck (Testbuild 2, „Steam Deck“) lag die Skriptzeit bei 1,33 / 1,74 / 1,69 ms gegen das Budget von
+1,5 ms. Laut der Leistungsmessung des Decks ist der Hauptfaden die Grenze, nicht die Grafik (Bildzeit im Median
+8,2–9,6 ms, davon Skripte, Simulation und das Abschicken der Zeichenaufrufe); 60 Bilder/s hält es mit Reserve.
+
+### 22.4 Speicher und Moduswechsel
+
+- **Texturen** (Plan §6 W8: 260 MB): `texture_mem_mb` des Leistungstests auf der VM 126–205 MB, in jeder
+  Voreinstellung und Szene (Testbuild 3, `leistungstest_vm`). `video_mem_mb` zählt dazu Puffer und Renderziele.
+- **Moduswechsel**: 30 Wechsel Arcade ↔ Modern in einem Prozess, je eine Fahrt Kiel – Hamburg: Knoten (11) und
+  verwaiste Knoten (0) gleich, Ressourcen je Modus gleich (Modern 268, Arcade 197); Objekte und statischer Speicher
+  wachsen, bis die geteilten Caches gefüllt sind, und stehen ab dem 22. Wechsel (Modern 2 474 Objekte / 350,5 MB,
+  Arcade 2 232 / 312,9 MB). Beim Beenden mit `--verbose` keine übrig gebliebenen Instanzen.
+
+### 22.5 Budgets auf der VM
+
+Leistungstest von Testbuild 3 je Voreinstellung (Draw Calls und Dreiecke hängen nicht von der Grafikkarte ab):
+
+| Voreinstellung | Draw Calls (Budget) | Dreiecke (Budget) | Texturen |
+|---|---|---|---|
+| Niedrig | 63–146 (400) | 93–148 k (250 k) | 126–205 MB |
+| Mittel | 96–179 (900) | 128–237 k (700 k) | 138–176 MB |
+| Steam Deck | 97–180 (650) | 136–258 k (450 k) | 143–202 MB |
+| Hoch | 122–219 (1 500) | 165–330 k (1 500 k) | 139–193 MB |
+
+Die Skriptzeit ist dort 1,8–2,5 ms (die Software-Grafik teilt sich die Kerne); sie zählt auf dem Gerät.
+
+### 22.6 Offen
+
+- Die Leistungstests des Nutzers mit Testbuild 3 („Steam Deck“ und „Hoch“): wie viel vom langen Bild je 20 s übrig
+  ist und wie die Skriptzeit dort liegt – danach entscheidet sich, ob die Autos weiter gespart werden.

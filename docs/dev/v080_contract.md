@@ -2260,3 +2260,36 @@ KRITIK-R / AU-R2)**
   textures – `video_mem_mb` also counts buffers and render targets). For PERF (wave 8): the Deck's ZS2 hitch (one
   24-ms frame per 20 s on the motorway) and its `script_ms` over the 1.5-ms budget (city 1.74, mountains 1.69) get
   their cause from the user's measurement with test build 3.
+
+**A-40 PERF: hitches, warm-up coverage, script time, memory (lead, wave 8)**
+- Hitches of the Deck's ZS2 motorway run (one 19–24-ms frame per 20 s, streamer up to 6.7 ms): the crest decision of
+  `Track` (`_decide_crest`, thousands of sight tests through dictionaries per crest top) reads the road's heights
+  into packed float64 arrays first (`_fill_sight()` / `_sees_filled()`, the same arithmetic in the same order):
+  every crest sign of the network identical (fingerprint of all 128 directions, 1 947 signs), median per crest
+  3.7 → 1.2 ms, longest 10.1 → 5.1 ms (VM). The terrain rows and envelope widths of the next chunks are computed in
+  frames with time to spare (`ChunkStreamer._warm_rows()`, at most `ROWS_WARM_US` = 0.4 ms; `TerrainProfile.warm_rows()`
+  / `warm_envelope()`, `rows()` copies cached rows): byte-identical chunks (3 060 chunks of 14 directions with the
+  streamer's trim rule; `test_rows_warm_equals_cold`); collecting a chunk 1.9–4.4 → 1.0–1.5 ms. It never extends the
+  path or the sight corridor.
+- Warm-up (D10): the cold-cache check in eight situations with "Steam Deck" found two programs no hook warmed – the
+  retro-reflector glints (`reflector.gdshader`; by day first in the low beam of a tunnel: 7 variants in the
+  Elbtunnel) and the chase overlay (`overlay.gdshader`, 3 at the first chase). `lights.gd` and `overlay.gd` take part
+  in `warmup_nodes()` (a glint of strength 0; the rect drawn at strength 0 for 12 updates). `warmup_cold.gd`:
+  `--chase` (the overlay forced from 3 s on) and, with `MESA_SHADER_CAPTURE_PATH`, the programs the game links
+  during the drive as the measure (a Mesa cache file without a new program is a variant of the driver – llvmpipe at
+  night: one, no long frame – reported, not counted). Nine runs (day, night, rain, snow, tunnel, city, bridge, border,
+  chase): 0 programs during the drive.
+- Script time (exactly the same output – a fixed headless drive per Leistungstest scene, flare / streak / shadow /
+  spray buffers, static lamps, glints and every car's pose, fade and lamps hashed per frame, before = after):
+  `layers/flares.gd` skips an entry of static lamps as a whole when none of its lamps can pass the loop's tests (by
+  day outside a tunnel: no lamp with the role "on"; the sphere round its lamps behind the camera or beyond the fade,
+  rigid camera, `CULL_MARGIN_M` 1 m); `layers/vehicles.gd` keeps the flare points of a set as typed `FlarePoint`s,
+  the glow law by role code (`VehiclePose3D.ROLE_CODES`, `flare_params_code`, `model_glow_gain_code`; the
+  name-based functions call them). VM: static lamps 34 → 10 µs (motorway), 111 → 18 µs (mountains), 225–239 →
+  190–205 µs (city at night); vehicles at night 389–414 → 339–362 µs, by day within the noise.
+- Memory (§6 W8: 260 MB of textures): `texture_mem_mb` of the Leistungstest on the VM 126–205 MB in every preset and
+  scene. 30 switches Arcade ↔ Modern in one process: nodes and orphans constant, resources per mode constant (268 /
+  197), objects and static memory grow until the shared caches are full and stand from the 22nd switch on; no
+  instances left at exit (`--verbose`).
+- Open: the user's Leistungstest files from the Deck with test build 3 (which predates the hitch fixes) – what is
+  left of the long frame and the script time there decides whether the vehicles are trimmed further.
